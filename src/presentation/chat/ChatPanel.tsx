@@ -58,6 +58,7 @@ export function ChatPanel({
   const [draggingFiles, setDraggingFiles] = useState(false);
   const [compactStatus, setCompactStatus] = useState<"idle" | "running" | "success" | "error">("idle");
   const [compactMessage, setCompactMessage] = useState<string | null>(null);
+  const [agentRunError, setAgentRunError] = useState<string | null>(null);
   const [liveRuns, dispatchLiveRun] = useReducer(reduceChatLiveRuns, {});
   const messagesRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -247,6 +248,7 @@ export function ChatPanel({
       initialTitleRequested = true;
       void services.conversations.generateInitialTitle(targetConversationId).catch(() => undefined);
     };
+    setAgentRunError(null);
     dispatchLiveRun({ type: "clear-output", conversationId: targetConversationId });
     const observer = {
       onStateChange: (state: AgentRunState) => {
@@ -263,12 +265,18 @@ export function ChatPanel({
     const run = targetWasRunning
       ? services.agent.interruptAndRun.bind(services.agent)
       : services.agent.run.bind(services.agent);
-    await run(targetConversationId, content, {
-      hiddenContext: options.hiddenContext,
-      chatOnly: options.chatOnly ?? chatOnly,
-      observer,
-    });
-    dispatchLiveRun({ type: "clear-output", conversationId: targetConversationId });
+    try {
+      const result = await run(targetConversationId, content, {
+        hiddenContext: options.hiddenContext,
+        chatOnly: options.chatOnly ?? chatOnly,
+        observer,
+      });
+      if (!result.ok) setAgentRunError(result.error.message);
+    } catch (error) {
+      setAgentRunError(error instanceof Error ? error.message : String(error));
+    } finally {
+      dispatchLiveRun({ type: "clear-output", conversationId: targetConversationId });
+    }
   }
 
   async function runSlashCommand(command: string) {
@@ -356,6 +364,11 @@ export function ChatPanel({
         {runState.status === "failed" ? (
           <article className="ob-message ob-message-assistant is-error">
             <p>{agentFailureTitle(runState.error.code, t)}: {runState.error.message}</p>
+          </article>
+        ) : null}
+        {agentRunError ? (
+          <article className="ob-message ob-message-assistant is-error">
+            <p>{t.chat.modelFailed}: {agentRunError}</p>
           </article>
         ) : null}
       </div>

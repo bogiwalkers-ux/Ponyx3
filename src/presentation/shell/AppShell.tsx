@@ -141,7 +141,10 @@ export function AppShell() {
     setTab("build");
     addAppLog({ level: "info", source: "Chat → Build", message: "Ide dikirim ke Build Agent." });
     await runtime.session.switchConversation(buildId);
-    const result = await services.agent.run(buildId, [{ type: "text", text: idea }]);
+    const run = services.agent.isRunning(buildId)
+      ? services.agent.interruptAndRun.bind(services.agent)
+      : services.agent.run.bind(services.agent);
+    const result = await run(buildId, [{ type: "text", text: idea }]);
     if (!result.ok) addAppLog({ level: "error", source: "Build Agent", message: result.error.message, detail: JSON.stringify(result.error) });
   };
 
@@ -202,7 +205,10 @@ export function AppShell() {
               if (!buildId || !services) { setSettingsOpen(true); return; }
               setTab("build");
               addAppLog({ level: "info", source: "AI Repair", message: "Audit dan perbaikan project dimulai." });
-              void services.agent.run(buildId, [{ type: "text", text: "Audit project ini secara menyeluruh. Periksa struktur file, package.json, konfigurasi build, error TypeScript/JavaScript, dan penyebab Preview gagal. Jangan menghapus atau menulis ulang project secara keseluruhan. Perbaiki hanya masalah yang terbukti, pertahankan fitur dan desain yang ada, lalu laporkan file yang diubah serta hasil pemeriksaan." }]).then((result) => {
+              const run = services.agent.isRunning(buildId)
+                ? services.agent.interruptAndRun.bind(services.agent)
+                : services.agent.run.bind(services.agent);
+              void run(buildId, [{ type: "text", text: "Audit project ini secara menyeluruh. Periksa struktur file, package.json, konfigurasi build, error TypeScript/JavaScript, dan penyebab Preview gagal. Jangan menghapus atau menulis ulang project secara keseluruhan. Perbaiki hanya masalah yang terbukti, pertahankan fitur dan desain yang ada, lalu laporkan file yang diubah serta hasil pemeriksaan." }]).then((result) => {
                 if (!result.ok) addAppLog({ level: "error", source: "AI Repair", message: result.error.message, detail: JSON.stringify(result.error) });
                 else addAppLog({ level: "info", source: "AI Repair", message: "Audit/perbaikan selesai. Periksa hasil dan Preview." });
               }).catch((error: unknown) => addAppLog({ level: "error", source: "AI Repair", message: error instanceof Error ? error.message : String(error), detail: error instanceof Error ? error.stack : undefined }));

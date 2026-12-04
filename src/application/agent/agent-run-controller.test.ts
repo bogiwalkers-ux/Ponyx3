@@ -418,9 +418,11 @@ describe("AgentRunController", () => {
     try {
       let markStarted!: () => void;
       const started = new Promise<void>((resolve) => { markStarted = resolve; });
+      let modelSignal: AbortSignal | undefined;
       const model: LanguageModelPort = {
-        async *stream() {
+        async *stream(request) {
           markStarted();
+          modelSignal = request.signal;
           await new Promise<void>(() => {});
           yield { type: "finish", reason: "stop" };
         },
@@ -436,6 +438,7 @@ describe("AgentRunController", () => {
         status: "failed",
         error: { code: "action-timeout" },
       });
+      expect(modelSignal?.aborted).toBe(true);
     } finally {
       vi.useRealTimers();
     }
@@ -451,10 +454,12 @@ describe("AgentRunController", () => {
       ]]);
       let markStarted!: () => void;
       const started = new Promise<void>((resolve) => { markStarted = resolve; });
+      let toolSignal: AbortSignal | undefined;
       const stuckTool: AgentTool = {
         definition: { name: "stuck", description: "Never resolves", inputSchema: {} },
-        execute: vi.fn(() => {
+        execute: vi.fn((_input, context) => {
           markStarted();
+          toolSignal = context.signal;
           return new Promise<ToolExecutionResult>(() => {});
         }),
       };
@@ -470,6 +475,7 @@ describe("AgentRunController", () => {
         status: "failed",
         error: { code: "action-timeout" },
       });
+      expect(toolSignal?.aborted).toBe(true);
     } finally {
       vi.useRealTimers();
     }

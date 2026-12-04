@@ -6,6 +6,7 @@ import type {
 } from "./language-model";
 import {
   RetryingLanguageModel,
+  TimerRetryScheduler,
   type RetryScheduler,
 } from "./retrying-language-model";
 
@@ -117,5 +118,38 @@ describe("RetryingLanguageModel", () => {
       collect(new RetryingLanguageModel(source, scheduler, { maxAttempts: 3 })),
     ).rejects.toThrow("unauthorized");
     expect(scheduler.wait).not.toHaveBeenCalled();
+  });
+
+  it("removes the abort listener when a retry delay completes", async () => {
+    vi.useFakeTimers();
+    try {
+      const signal = new AbortController().signal;
+      const removeListener = vi.spyOn(signal, "removeEventListener");
+      const waiting = new TimerRetryScheduler().wait(100, signal);
+
+      await vi.advanceTimersByTimeAsync(100);
+      await expect(waiting).resolves.toBeUndefined();
+
+      expect(removeListener).toHaveBeenCalledWith("abort", expect.any(Function));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("clears the retry timer and abort listener when cancelled", async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const removeListener = vi.spyOn(controller.signal, "removeEventListener");
+      const waiting = new TimerRetryScheduler().wait(1_000, controller.signal);
+
+      controller.abort();
+
+      await expect(waiting).rejects.toMatchObject({ name: "AbortError" });
+      expect(removeListener).toHaveBeenCalledWith("abort", expect.any(Function));
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -412,4 +412,56 @@ describe("AgentRunController", () => {
       content: [{ type: "text", text: "Ready" }],
     });
   });
+
+  it("fails a model turn at five minutes even when the provider ignores abort", async () => {
+    vi.useFakeTimers();
+    try {
+      const model: LanguageModelPort = {
+        async *stream() {
+          await new Promise<void>(() => {});
+          yield { type: "finish", reason: "stop" };
+        },
+      };
+      const controller = new AgentRunController(
+        model, new ToolRegistry(), new SequentialIdGenerator(), new FixedClock(100),
+      );
+      const run = controller.run([]);
+      await vi.advanceTimersByTimeAsync(ACTION_TIMEOUT_MS);
+      const result = await run;
+      expect(result.state).toMatchObject({
+        status: "failed",
+        error: { code: "action-timeout" },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fails a tool action at five minutes even when the tool ignores abort", async () => {
+    vi.useFakeTimers();
+    try {
+      const ids = new SequentialIdGenerator();
+      const model = new ScriptedModel([[
+        { type: "tool-call", callId: ids.next("tool-call"), toolName: "stuck", input: {} },
+        { type: "finish", reason: "tool-calls" },
+      ]]);
+      const stuckTool: AgentTool = {
+        definition: { name: "stuck", description: "Never resolves", inputSchema: {} },
+        execute: vi.fn(() => new Promise<ToolExecutionResult>(() => {})),
+      };
+      const controller = new AgentRunController(
+        model, new ToolRegistry([stuckTool]), ids, new FixedClock(100),
+      );
+      const run = controller.run([]);
+      await vi.advanceTimersByTimeAsync(ACTION_TIMEOUT_MS);
+      const result = await run;
+      expect(stuckTool.execute).toHaveBeenCalledOnce();
+      expect(result.state).toMatchObject({
+        status: "failed",
+        error: { code: "action-timeout" },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

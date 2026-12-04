@@ -28,3 +28,7 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+      - name: Bundle budget
+        run: npm run build:budget
+      - name: Distribution smoke test
+        run: npm run smoke:dist

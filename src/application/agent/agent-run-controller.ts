@@ -357,7 +357,10 @@ function isJsonRecord(value: unknown): value is { readonly [key: string]: unknow
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-/** Race each model/tool action against its own hard five-minute deadline. */
+/**
+ * Stop awaiting each model/tool action at its five-minute deadline and signal abort.
+ * Providers and tools must honor the signal to stop their underlying work.
+ */
 async function withActionDeadline<T>(
   parent: AbortSignal,
   action: (signal: AbortSignal) => Promise<T> | T,

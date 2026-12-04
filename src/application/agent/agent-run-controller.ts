@@ -82,7 +82,7 @@ export class AgentRunController {
         this.change(transitionAgentRun(this.state, { type: "stream-started" }), observer);
 
         const assistantContent: AssistantContent[] = [];
-        let finishReason: "stop" | "tool-calls" | "length" = "stop";
+        const finishReason: { value: "stop" | "tool-calls" | "length" } = { value: "stop" };
         await withActionDeadline(this.abortController.signal, async (signal) => {
           for await (const event of this.model.stream({
             systemPrompt: options.systemPrompt,
@@ -105,7 +105,7 @@ export class AgentRunController {
                 input: event.input,
               });
             } else {
-              finishReason = event.reason;
+              finishReason.value = event.reason;
             }
           }
         });
@@ -115,7 +115,7 @@ export class AgentRunController {
             block.type === "tool-call",
         );
 
-        if (calls.length === 0 || finishReason !== "tool-calls") {
+        if (calls.length === 0 || finishReason.value !== "tool-calls") {
           if (needsConsoleCheck) {
             const result = await this.forceConsoleCheck(messages, observer);
             needsConsoleCheck = false;

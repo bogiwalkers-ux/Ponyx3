@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ToolCallId, UserMessage } from "@/domain/conversation";
 import { FixedClock } from "@/shared/clock";
 import { SequentialIdGenerator } from "@/shared/id";
-import { ToolRegistry, type AgentTool } from "../ports/agent-tool";
+import { ToolRegistry, type AgentTool, type ToolExecutionResult } from "../ports/agent-tool";
 import type {
   LanguageModelPort,
   ModelRequest,

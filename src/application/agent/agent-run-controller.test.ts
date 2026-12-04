@@ -416,8 +416,11 @@ describe("AgentRunController", () => {
   it("fails a model turn at five minutes even when the provider ignores abort", async () => {
     vi.useFakeTimers();
     try {
+      let markStarted!: () => void;
+      const started = new Promise<void>((resolve) => { markStarted = resolve; });
       const model: LanguageModelPort = {
         async *stream() {
+          markStarted();
           await new Promise<void>(() => {});
           yield { type: "finish", reason: "stop" };
         },
@@ -426,6 +429,7 @@ describe("AgentRunController", () => {
         model, new ToolRegistry(), new SequentialIdGenerator(), new FixedClock(100),
       );
       const run = controller.run([]);
+      await started;
       await vi.advanceTimersByTimeAsync(ACTION_TIMEOUT_MS);
       const result = await run;
       expect(result.state).toMatchObject({
@@ -445,14 +449,20 @@ describe("AgentRunController", () => {
         { type: "tool-call", callId: ids.next("tool-call"), toolName: "stuck", input: {} },
         { type: "finish", reason: "tool-calls" },
       ]]);
+      let markStarted!: () => void;
+      const started = new Promise<void>((resolve) => { markStarted = resolve; });
       const stuckTool: AgentTool = {
         definition: { name: "stuck", description: "Never resolves", inputSchema: {} },
-        execute: vi.fn(() => new Promise<ToolExecutionResult>(() => {})),
+        execute: vi.fn(() => {
+          markStarted();
+          return new Promise<ToolExecutionResult>(() => {});
+        }),
       };
       const controller = new AgentRunController(
         model, new ToolRegistry([stuckTool]), ids, new FixedClock(100),
       );
       const run = controller.run([]);
+      await started;
       await vi.advanceTimersByTimeAsync(ACTION_TIMEOUT_MS);
       const result = await run;
       expect(stuckTool.execute).toHaveBeenCalledOnce();

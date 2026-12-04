@@ -15,15 +15,17 @@ export class TimerRetryScheduler implements RetryScheduler {
         reject(new DOMException("The operation was aborted", "AbortError"));
         return;
       }
-      const timer = setTimeout(resolve, milliseconds);
-      signal.addEventListener(
-        "abort",
-        () => {
-          clearTimeout(timer);
-          reject(new DOMException("The operation was aborted", "AbortError"));
-        },
-        { once: true },
-      );
+      let timer: ReturnType<typeof setTimeout>;
+      const onAbort = () => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", onAbort);
+        reject(new DOMException("The operation was aborted", "AbortError"));
+      };
+      timer = setTimeout(() => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      }, milliseconds);
+      signal.addEventListener("abort", onAbort, { once: true });
     });
   }
 }

@@ -66,6 +66,7 @@ export function ChatPanel({
   const processedElementPromptRef = useRef<string | null>(null);
   const composingRef = useRef(false);
   const conversationId = conversation?.conversation.id ?? null;
+  useEffect(() => setAgentRunError(null), [conversationId]);
   const liveRun = liveRunFor(liveRuns, conversationId);
   const runState: AgentRunState = liveRun.state;
   const stream = liveRun.text;
@@ -360,7 +361,7 @@ export function ChatPanel({
         {running && !stream && !reasoningStream ? (
           <div className="ob-running">{interpolate(t.chat.running, { status: runState.status.replaceAll("-", " ") })}</div>
         ) : null}
-        {runState.status === "failed" ? (
+        {runState.status === "failed" && !agentRunError ? (
           <article className="ob-message ob-message-assistant is-error">
             <p>{agentFailureTitle(runState.error.code, t)}: {runState.error.message}</p>
           </article>

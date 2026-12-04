@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192" role="img" aria-label="PONYX3">
+  <defs><linearGradient id="n" x1="24" y1="20" x2="170" y2="174" gradientUnits="userSpaceOnUse"><stop stop-color="#C084FC"/><stop offset=".55" stop-color="#8B5CF6"/><stop offset="1" stop-color="#00E6C3"/></linearGradient><filter id="g"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <rect width="192" height="192" rx="42" fill="#050508"/><rect x="3" y="3" width="186" height="186" rx="39" fill="none" stroke="#8B5CF6" stroke-opacity=".38" stroke-width="2"/>
+  <g fill="none" stroke="url(#n)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" filter="url(#g)"><path d="M70 43 34 79a24 24 0 0 0 0 34l36 36"/><path d="m122 43 36 36a24 24 0 0 1 0 34l-36 36"/><path d="M96 61 75 96l21 35 21-35z"/></g>
+  <circle cx="96" cy="96" r="7" fill="#E9D5FF"/>
+</svg>

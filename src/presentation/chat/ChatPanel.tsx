@@ -241,7 +241,6 @@ export function ChatPanel({
   ) {
     if (!conversation || !services) return;
     const targetConversationId = conversation.conversation.id;
-    const targetWasRunning = running;
     let initialTitleRequested = false;
     const requestInitialTitle = () => {
       if (initialTitleRequested) return;
@@ -262,7 +261,7 @@ export function ChatPanel({
         dispatchLiveRun({ type: "delta", conversationId: targetConversationId, kind: type, value });
       },
     };
-    const run = targetWasRunning
+    const run = services.agent.isRunning(targetConversationId)
       ? services.agent.interruptAndRun.bind(services.agent)
       : services.agent.run.bind(services.agent);
     try {

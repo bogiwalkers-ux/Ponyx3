@@ -10,8 +10,8 @@ const chrome =
 const url = `http://127.0.0.1:${port}/?smoke=${Date.now()}`;
 
 const preview = spawn(
-  "pnpm",
-  ["preview", "--host", "127.0.0.1", "--port", String(port)],
+  process.execPath,
+  [join(process.cwd(), "node_modules", "vite", "bin", "vite.js"), "preview", "--host", "127.0.0.1", "--port", String(port)],
   { stdio: ["ignore", "pipe", "pipe"] },
 );
 let previewOutput = "";
@@ -24,17 +24,9 @@ preview.stderr.on("data", (chunk) => {
 
 try {
   await waitForPreview(preview, url);
-  const required = [
-    ["Open Vibe Coding", "AI数学思维素养课"],
-    ["What little app should we create today?", "今天想创造什么小应用？"],
-    ["The creation appears here live", "作品会实时显示在这里"],
-  ];
   const dom = await dumpDom(url, chrome);
-  const missing = required
-    .filter((alternatives) => alternatives.every((text) => !dom.includes(text)))
-    .map((alternatives) => alternatives.join(" / "));
-  if (missing.length > 0) {
-    throw new Error(`Browser smoke missing UI text: ${missing.join(", ")}`);
+  if (!dom.includes("PONYX3")) {
+    throw new Error("Browser smoke could not find the PONYX3 app brand");
   }
   console.log("Browser smoke passed.");
 } finally {
@@ -77,6 +69,7 @@ function dumpDom(targetUrl, chromePath) {
     const profile = mkdtempSync(join(tmpdir(), "open-vibe-coding-chrome-smoke-"));
     const child = spawn(chromePath, [
       "--headless=new",
+      "--no-sandbox",
       "--disable-gpu",
       "--disable-cache",
       `--user-data-dir=${profile}`,
@@ -136,14 +129,21 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             const chat = document.querySelector(".ob-chat");
             const header = document.querySelector(".ob-chat-header");
             const title = document.querySelector(".ob-chat-header strong");
-            if (chat && header && title) {
-              title.textContent = "html <!DOCTYPE html> <html lang=zh-CN> <head>".repeat(40);
-              const chatRect = chat.getBoundingClientRect();
-              const headerRect = header.getBoundingClientRect();
-              const titleRect = title.getBoundingClientRect();
-              if (headerRect.width > chatRect.width + 1 || titleRect.right > chatRect.right + 1) {
-                throw new Error("Long conversation title overflowed the chat column");
-              }
+            const composer = document.querySelector(".ob-composer textarea");
+            const importZip = document.querySelector(".ponyx3-import-zip");
+            const brand = document.querySelector(".ponyx3-brand strong");
+            if (!chat || !header || !title || !composer || !importZip || !brand) {
+              throw new Error("Build UI is missing its chat input, ZIP import control, or brand");
+            }
+            if (title.textContent?.trim() !== "Build" || brand.textContent?.trim() !== "PONYX3") {
+              throw new Error("Build panel or PONYX3 brand did not render correctly");
+            }
+            title.textContent = "html <!DOCTYPE html> <html lang=zh-CN> <head>".repeat(40);
+            const chatRect = chat.getBoundingClientRect();
+            const headerRect = header.getBoundingClientRect();
+            const titleRect = title.getBoundingClientRect();
+            if (headerRect.width > chatRect.width + 1 || titleRect.right > chatRect.right + 1) {
+              throw new Error("Long conversation title overflowed the chat column");
             }
             return document.documentElement.outerHTML;
           })()`,

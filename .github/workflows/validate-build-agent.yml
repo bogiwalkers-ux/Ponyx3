@@ -32,3 +32,10 @@ jobs:
         run: npm run build:budget
       - name: Distribution smoke test
         run: npm run smoke:dist
+      - name: Set up Chrome
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+      - name: Browser smoke test
+        run: npm run smoke:browser
+        env:
+          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}

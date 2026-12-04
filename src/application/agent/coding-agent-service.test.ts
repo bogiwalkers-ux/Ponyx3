@@ -16,6 +16,7 @@ import { PreviewCoordinator } from "@/application/preview";
 import { ApplicationSession } from "@/application/session";
 import { CodingAgentRuns, CodingAgentService } from "./coding-agent-service";
 import { buildCodingAgentPrompt } from "./coding-agent-service";
+import { VECODE_DESIGN_GUIDELINES } from "@/integrations/vecode/design-guidelines";
 
 class ScriptedModel implements LanguageModelPort {
   readonly requests: ModelRequest[] = [];
@@ -248,5 +249,9 @@ describe("CodingAgentService", () => {
     ).toContain(
       "<conversation_summary>\nEarlier dashboard work is complete\n</conversation_summary>",
     );
+  });
+  it("includes the design guidelines only once in the system prompt", () => {
+    const prompt = buildCodingAgentPrompt(["src/App.tsx"]);
+    expect(prompt.split(VECODE_DESIGN_GUIDELINES)).toHaveLength(2);
   });
 });

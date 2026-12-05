@@ -163,7 +163,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             toolsNav.click();
             const toolCards = Array.from(document.querySelectorAll(".ponyx3-tool-card"));
             if (toolCards.length !== 7) {
-              throw new Error(`Expected 7 functional Tools cards, found ${toolCards.length}`);
+              throw new Error("Expected 7 functional Tools cards, found " + toolCards.length);
             }
             const importCard = toolCards.find((button) => button.textContent?.includes("Import ZIP"));
             const importInput = document.querySelector(".ponyx3-tools-file-input");

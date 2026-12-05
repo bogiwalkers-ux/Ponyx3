@@ -185,7 +185,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             }
 
             // Import a real, harmless ZIP fixture to exercise the project pipeline without an AI provider.
-            const zipBase64 = "UEsDBBQAAAAIABpyhV0clcFoiwAAAMsAAAAKAAAAaW5kZXguaHRtbG2OMQ7CMAxFrxKyowixMLhe2AEVBhjTxKhRmyaizpDbYzWMLB7+s9837HxyXDOpkeOM8JtkPUIktsqN9rMSd7rwe/SCBx4JrxdL6/nUd1jmkg9aGUwDYBpx0PyVRQ2LKI7/NuXFIbCnBYVfKdZQo3nObhJRQLTEELeaCoCezFXMFlKmti0FrN9/QVQSwECFAMUAAAACAAacoVdHJXBaIsAAADLAAAACgAAAAAAAAAAAAAAgAEAAAAAaW5kZXguaHRtbFBLBQYAAAAAAQABADgAAACzAAAAAAA=";
+            const zipBase64 = "UEsDBBQAAAAIABpyhV0clcFoiwAAAMsAAAAKAAAAaW5kZXguaHRtbG2OMQ7CMAxFrxKyowixMLhe2AEVBhjTxKhRmyaizpDbYzWMLB7+s9837HxyXDOpkeOM8JtkPUIktsqN9rMSd7rwe3/SCBx4JrxdL6/nUd1jmkg9aGUwDYBpx0PyVRQ2LKI7/NuXFIbCnBYVfKdZQo3nObhJRQLTEELeaCoCezFXMFlKmti0FrN9/QVQSwECFAMUAAAACAAacoVdHJXBaIsAAADLAAAACgAAAAAAAAAAAAAAgAEAAAAAaW5kZXguaHRtbFBLBQYAAAAAAQABADgAAACzAAAAAAA=";
             const zipBytes = Uint8Array.from(atob(zipBase64), (character) => character.charCodeAt(0));
             const zipFile = new File([zipBytes], "pony-smoke.zip", { type: "application/zip" });
             const transfer = new DataTransfer();

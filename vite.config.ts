@@ -43,6 +43,8 @@ export default defineConfig(() => {
       port: 8080,
       strictPort: false,
       host: host || "0.0.0.0",
+      // Permit only Pinggy tunnel hostnames for remote browser testing.
+      allowedHosts: [".free.pinggy.net", ".run.pinggy-free.link"],
       hmr: host
         ? {
             protocol: "ws",

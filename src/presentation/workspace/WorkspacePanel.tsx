@@ -329,7 +329,7 @@ export function WorkspacePanel({
   );
   const renderPreview = (surface: ReactNode, consoleSurface?: ReactNode) => (
     <div className={showConsole ? "ob-preview-runtime is-console-open" : "ob-preview-runtime"}>
-      <div className="ob-preview-main"><DeviceViewport device={device}>{surface}</DeviceViewport></div>
+      <div className="ob-preview-main">{surface}</div>
       <div className={showConsole ? "ob-preview-console is-open" : "ob-preview-console"} aria-hidden={!showConsole}>
         {previewError ? <pre className="ob-preview-console-error">{previewError}</pre> : null}
         {consoleEntries.map((entry) => (
@@ -420,9 +420,11 @@ export function WorkspacePanel({
               <>
                 {useLocalPreview ? (
                   <Suspense fallback={null}>
-                    {renderPreview(
-                      <LocalPreview {...frameEvents} files={files} onUnsupported={useSandpackPreview} />,
-                    )}
+                    <DeviceViewport device={device}>
+                      {renderPreview(
+                        <LocalPreview {...frameEvents} files={files} onUnsupported={useSandpackPreview} />,
+                      )}
+                    </DeviceViewport>
                   </Suspense>
                 ) : (
                   <SandpackErrorBoundary
@@ -448,16 +450,18 @@ export function WorkspacePanel({
                       files={previewFiles}
                       activeFile={activeFile.startsWith("/") ? activeFile : `/${activeFile}`}
                     >
-                      <SandpackLayout>
-                        {renderPreview(
-                          <SandpackPreview
-                            showNavigator
-                            showOpenInCodeSandbox={false}
-                            showSandpackErrorOverlay={!agentWriting}
-                          />,
-                          <SandpackConsole showSyntaxError />,
-                        )}
-                      </SandpackLayout>
+                      <DeviceViewport device={device}>
+                        <SandpackLayout>
+                          {renderPreview(
+                            <SandpackPreview
+                              showNavigator
+                              showOpenInCodeSandbox={false}
+                              showSandpackErrorOverlay={!agentWriting}
+                            />,
+                            <SandpackConsole showSyntaxError />,
+                          )}
+                        </SandpackLayout>
+                      </DeviceViewport>
                     </SandpackRuntime>
                   </SandpackErrorBoundary>
                 )}

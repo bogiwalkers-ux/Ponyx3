@@ -125,7 +125,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
         id: 1,
         method: "Runtime.evaluate",
         params: {
-          expression: `(() => {
+          expression: `(async () => {
             const chat = document.querySelector(".ob-chat");
             const header = document.querySelector(".ob-chat-header");
             const title = document.querySelector(".ob-chat-header strong");
@@ -139,18 +139,20 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               throw new Error("Build panel or PONYX3 brand did not render correctly");
             }
 
-            const settingsButton = document.querySelector('button[aria-label="Settings"]');
+            const settingsButton = document.querySelector('.ponyx3-top-actions button[aria-label="Settings"]');
             if (!(settingsButton instanceof HTMLButtonElement)) {
               throw new Error("Settings button is missing");
             }
             settingsButton.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
             const settings = document.querySelector(".ob-settings");
             const apiKeyInput = settings?.querySelector('input[type="password"]');
             const apiKeyStatus = settings?.querySelector('[role="status"]');
             if (!settings || !apiKeyInput || !apiKeyStatus || !apiKeyStatus.textContent?.includes("API key belum diisi")) {
-              throw new Error("Settings does not show the API key field and missing-key status");
+              throw new Error("Settings status missing: dialog=" + Boolean(settings) + ", keyInput=" + Boolean(apiKeyInput) + ", status=" + (apiKeyStatus?.textContent ?? "none"));
             }
             settings.querySelector("header .ob-icon-button")?.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
             if (document.querySelector(".ob-settings")) {
               throw new Error("Settings close button did not close the dialog");
             }
@@ -161,6 +163,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               throw new Error("Tools navigation button is missing");
             }
             toolsNav.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
             const toolCards = Array.from(document.querySelectorAll(".ponyx3-tool-card"));
             if (toolCards.length !== 7) {
               throw new Error("Expected 7 functional Tools cards, found " + toolCards.length);
@@ -178,11 +181,13 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             }
             const logsCard = toolCards.find((button) => button.textContent?.includes("Logs & Diagnostics"));
             logsCard?.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
             if (!document.querySelector(".ponyx3-logs-panel.is-visible")) {
               throw new Error("Tools Logs & Diagnostics card did not open Logs");
             }
             const buildNav = navButtons.find((button) => button.textContent?.trim() === "Build");
             buildNav?.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
 
             title.textContent = "html <!DOCTYPE html> <html lang=zh-CN> <head>".repeat(40);
             const chatRect = chat.getBoundingClientRect();
@@ -194,6 +199,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             return document.documentElement.outerHTML;
           })()`,
           returnByValue: true,
+          awaitPromise: true,
         },
       }));
     });

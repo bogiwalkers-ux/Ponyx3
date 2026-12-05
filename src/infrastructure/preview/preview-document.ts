@@ -258,6 +258,7 @@ export function usePreviewFrameEvents({
   selectMode,
   sources,
   onReady,
+  onInfrastructureFault,
   onElementSelected,
   onElementPrompt,
 }: {
@@ -269,6 +270,7 @@ export function usePreviewFrameEvents({
   readonly selectMode: boolean;
   readonly sources: InstrumentedPreviewSources["sources"];
   readonly onReady?: () => void;
+  readonly onInfrastructureFault?: () => boolean;
   readonly onElementSelected?: (selection: PreviewElementSelection) => void;
   readonly onElementPrompt?: (request: PreviewElementPromptRequest) => void;
 }): void {
@@ -294,12 +296,27 @@ export function usePreviewFrameEvents({
         coordinator.markReady(target);
       } else if (isPreviewErrorMessage(data)) {
         const message = formatPreviewError(data);
-        coordinator.recordConsole(target, [{
-          id: `preview-runtime-error-${revision}-${hashString(message)}`,
-          method: "error",
-          data: [message],
-        }]);
-        coordinator.markFailed(target, message);
+        const stoppedTransformService =
+          data.kind === "resource-response" &&
+          /the service is no longer running/i.test(data.stack ?? "");
+        if (stoppedTransformService) {
+          const retrying = onInfrastructureFault?.() ?? false;
+          coordinator.recordConsole(target, [{
+            id: `preview-transform-service-${revision}-${hashString(message)}`,
+            method: retrying ? "warn" : "error",
+            data: [retrying
+              ? "Preview transform service stopped; restarting the Sandpack runtime automatically."
+              : "Preview transform service stopped and automatic recovery attempts were exhausted."],
+          }]);
+          if (!retrying) coordinator.markFailed(target, message, "unavailable");
+        } else {
+          coordinator.recordConsole(target, [{
+            id: `preview-runtime-error-${revision}-${hashString(message)}`,
+            method: "error",
+            data: [message],
+          }]);
+          coordinator.markFailed(target, message);
+        }
       } else if (data.source === "open-vibe-coding.preview-console" && Array.isArray(data.data) &&
         ["log", "info", "warn", "error", "debug"].includes(data.method) && typeof data.id === "number") {
         coordinator.recordConsole(target, [{
@@ -320,7 +337,7 @@ export function usePreviewFrameEvents({
     };
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [conversationId, coordinator, enabled, hostRef, onElementPrompt, onElementSelected, onReady, revision, sources]);
+  }, [conversationId, coordinator, enabled, hostRef, onElementPrompt, onElementSelected, onInfrastructureFault, onReady, revision, sources]);
 }
 
 function injectScriptIntoHtml(

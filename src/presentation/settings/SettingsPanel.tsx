@@ -17,6 +17,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
   const [settings, setSettings] = useState<AppSettings>(database.settings);
   const [tab, setTab] = useState<"model" | "research" | "appearance" | "memory">("model");
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const t = dictionary(resolveLanguage(settings.system.language));
 
   useEffect(() => {
@@ -33,11 +34,19 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
   async function save(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
-    const result = await runtime.session.updateSettings(settings);
-    setSaving(false);
-    if (result.ok) {
+    setSaveError(null);
+    try {
+      const result = await runtime.session.updateSettings(settings);
+      if (!result.ok) {
+        setSaveError(result.error.message);
+        return;
+      }
       refreshServices();
       onClose();
+    } catch {
+      setSaveError("Pengaturan gagal disimpan. Coba lagi.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -137,6 +146,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
             ) : null}
           </section>
         </div>
+        {saveError ? <p className="ob-help" role="alert">{saveError}</p> : null}
         <footer><button type="button" className="ob-secondary-button" onClick={onClose}>{t.settings.cancel}</button><button className="ob-primary-button" disabled={saving}>{saving ? t.settings.saving : t.settings.save}</button></footer>
       </form>
     </div>

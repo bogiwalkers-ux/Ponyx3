@@ -82,6 +82,46 @@ describe("AgentRunController", () => {
     }
   });
 
+  it("reports build-timeout if the deadline expires between tool and model turns", async () => {
+    vi.useFakeTimers();
+    try {
+      const ids = new SequentialIdGenerator();
+      const model = new ScriptedModel([[
+        {
+          type: "tool-call",
+          callId: ids.next("tool-call"),
+          toolName: "slow",
+          input: {},
+        },
+        { type: "finish", reason: "tool-calls" },
+      ], [{ type: "finish", reason: "stop" }]]);
+      const slowTool: AgentTool = {
+        definition: { name: "slow", description: "Takes four minutes", inputSchema: {} },
+        execute: vi.fn(() => new Promise<ToolExecutionResult>((resolve) => {
+          setTimeout(() => resolve({ ok: true, value: "done" }), 240_000);
+        })),
+      };
+      const controller = new AgentRunController(
+        model, new ToolRegistry([slowTool]), ids, new FixedClock(100),
+      );
+      const run = controller.run([], {
+        onMessage: (message) => {
+          if (message.role === "tool") vi.advanceTimersByTime(60_000);
+        },
+      });
+      await vi.advanceTimersByTimeAsync(240_000);
+      const result = await run;
+
+      expect(result.state).toMatchObject({
+        status: "failed",
+        error: { code: "build-timeout" },
+      });
+      expect(model.requests).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("honors cancellation while the run is waiting to start", async () => {
     const model = new ScriptedModel([]);
     const controller = new AgentRunController(model, new ToolRegistry(), new SequentialIdGenerator(), new FixedClock(100));

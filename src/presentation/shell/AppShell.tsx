@@ -140,12 +140,23 @@ export function AppShell() {
     if (!buildId || !services) { setSettingsOpen(true); return; }
     setTab("build");
     addAppLog({ level: "info", source: "Chat → Build", message: "Ide dikirim ke Build Agent." });
-    await runtime.session.switchConversation(buildId);
-    const run = services.agent.isRunning(buildId)
-      ? services.agent.interruptAndRun.bind(services.agent)
-      : services.agent.run.bind(services.agent);
-    const result = await run(buildId, [{ type: "text", text: idea }]);
-    if (!result.ok) addAppLog({ level: "error", source: "Build Agent", message: result.error.message, detail: JSON.stringify(result.error) });
+    try {
+      await runtime.session.switchConversation(buildId);
+      const run = services.agent.isRunning(buildId)
+        ? services.agent.interruptAndRun.bind(services.agent)
+        : services.agent.run.bind(services.agent);
+      const result = await run(buildId, [{ type: "text", text: idea }]);
+      if (!result.ok) {
+        addAppLog({ level: "error", source: "Build Agent", message: result.error.message, detail: JSON.stringify(result.error) });
+      }
+    } catch (error) {
+      addAppLog({
+        level: "error",
+        source: "Chat → Build",
+        message: error instanceof Error ? error.message : String(error),
+        detail: error instanceof Error ? error.stack : undefined,
+      });
+    }
   };
 
   const tabs: { id: MainTab; label: string; icon: IconName }[] = [

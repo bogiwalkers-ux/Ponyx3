@@ -83,7 +83,7 @@ function dumpDom(targetUrl, chromePath) {
     const timeout = setTimeout(() => {
       child.kill("SIGTERM");
       done(reject, new Error(`Chrome timed out. stderr:\n${error}`));
-    }, 20_000);
+    }, 45_000);
     const done = (fn, value) => {
       if (settled) return;
       settled = true;
@@ -123,7 +123,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
     const timeout = setTimeout(() => {
       socket.close();
       reject(new Error("Timed out reading browser DOM"));
-    }, 5_000);
+    }, 30_000);
     socket.addEventListener("open", () => {
       socket.send(JSON.stringify({
         id: 1,

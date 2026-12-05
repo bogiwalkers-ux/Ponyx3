@@ -60,9 +60,21 @@ export async function readProjectArchive(file: File): Promise<{
  * accumulates the entire decompressed entry before returning, which lets a
  * small ZIP bomb allocate far beyond the import limit before we can reject it.
  */
+interface ZipEntryStream {
+  on(event: "data", listener: (chunk: Uint8Array) => void): this;
+  on(event: "error", listener: (error: unknown) => void): this;
+  on(event: "end", listener: () => void): this;
+  pause(): this;
+  resume(): this;
+}
+
+type StreamableZipFile = JSZip.JSZipObject & {
+  internalStream(type: "uint8array"): ZipEntryStream;
+};
+
 function readEntryBytes(entry: ArchiveEntry, maxBytes: number): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
-    const stream = entry.file.internalStream("uint8array");
+    const stream = (entry.file as StreamableZipFile).internalStream("uint8array");
     const chunks: Uint8Array[] = [];
     let totalBytes = 0;
     let settled = false;

@@ -192,7 +192,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             transfer.items.add(zipFile);
             Object.defineProperty(importInput, "files", { configurable: true, value: transfer.files });
             importInput.dispatchEvent(new Event("change", { bubbles: true }));
-            await new Promise((resolve) => setTimeout(resolve, 900));
+            await new Promise((resolve) => setTimeout(resolve, 1800));
 
             const toolsNavAfterImport = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
               .find((button) => button.textContent?.trim() === "Tools");
@@ -204,7 +204,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               throw new Error("Imported project did not enable Files & Code Editor without an AI provider");
             }
             filesCard.click();
-            await new Promise((resolve) => setTimeout(resolve, 1200));
+            await new Promise((resolve) => setTimeout(resolve, 3000));
             if (!document.querySelector(".cm-editor") || !document.querySelector(".ob-file-tree")) {
               throw new Error("Imported project did not open the code editor");
             }

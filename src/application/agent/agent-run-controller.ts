@@ -18,8 +18,10 @@ import type { LanguageModelPort } from "../ports/language-model";
 
 const CONSOLE_TOOL_NAME = "get_console_logs";
 const DEFAULT_MAX_ITERATIONS = 60;
-/** Maximum duration for one model/tool action. Each new action gets a fresh 3-minute window. */
-export const ACTION_TIMEOUT_MS = 3 * 60 * 1000;
+/** Hard deadline for the entire Build Agent run; it never resets between model/tool actions. */
+export const BUILD_TIMEOUT_MS = 5 * 60 * 1000;
+/** Per-action safety deadline, aligned with the whole-run deadline. */
+export const ACTION_TIMEOUT_MS = BUILD_TIMEOUT_MS;
 const PROJECT_MUTATION_TOOLS = new Set([
   "init_project",
   "manage_dependencies",
@@ -74,6 +76,9 @@ export class AgentRunController {
     let needsConsoleCheck = false;
     let consoleErrorsNeedFix = false;
     this.abortController ??= new AbortController();
+    const runTimeout = setTimeout(() => {
+      this.abortController?.abort(new DOMException("Build stopped after five minutes.", "TimeoutError"));
+    }, BUILD_TIMEOUT_MS);
     this.change(transitionAgentRun({ status: "idle" }, { type: "start", runId }), observer);
 
     try {
@@ -191,6 +196,17 @@ export class AgentRunController {
       this.change(transitionAgentRun(this.state, { type: "fail", error }), observer);
       return { state: this.state, messages };
     } catch (error) {
+      const abortReason = this.abortController.signal.reason;
+      const buildTimedOut = abortReason instanceof DOMException && abortReason.name === "TimeoutError";
+      if (buildTimedOut) {
+        const failure = {
+          code: "build-timeout",
+          message: "Build dihentikan otomatis karena sudah berjalan selama lima menit.",
+          retryable: true,
+        };
+        this.change(transitionAgentRun(this.state, { type: "fail", error: failure }), observer);
+        return { state: this.state, messages };
+      }
       if (
         this.abortController.signal.aborted ||
         (error instanceof DOMException && error.name === "AbortError")
@@ -207,6 +223,7 @@ export class AgentRunController {
       this.change(transitionAgentRun(this.state, { type: "fail", error: failure }), observer);
       return { state: this.state, messages };
     } finally {
+      clearTimeout(runTimeout);
       this.abortController = null;
     }
   }
@@ -358,7 +375,7 @@ function isJsonRecord(value: unknown): value is { readonly [key: string]: unknow
 }
 
 /**
- * Stop awaiting each model/tool action at its three-minute deadline and signal abort.
+ * Stop the entire Build run at five minutes and signal abort to the active action.
  * Providers and tools must honor the signal to stop their underlying work.
  */
 async function withActionDeadline<T>(
@@ -381,7 +398,7 @@ async function withActionDeadline<T>(
   } else {
     parent.addEventListener("abort", onParentAbort, { once: true });
     timer = setTimeout(
-      () => abort(new DOMException("The action timed out after three minutes.", "TimeoutError")),
+      () => abort(new DOMException("The action timed out after five minutes.", "TimeoutError")),
       ACTION_TIMEOUT_MS,
     );
   }

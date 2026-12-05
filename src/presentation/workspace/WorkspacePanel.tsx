@@ -249,7 +249,11 @@ export function WorkspacePanel({
     preview.markFailed({ conversationId, revision }, packageError);
   }, [active, conversationId, packageError, preview, revision]);
 
-  if (!services || !preview) return <div className="ob-center">{t.workspace.configureProvider}</div>;
+  // File editing is a local project operation and must remain available even when no AI provider is configured.
+  // Preview still needs the preview coordinator supplied by the configured application services.
+  if ((!services || !preview) && mode !== "code") {
+    return <div className="ob-center">{t.workspace.configureProvider}</div>;
+  }
   const fileTree = (
     <FileTree
       files={conversation.project.files}
@@ -308,7 +312,7 @@ export function WorkspacePanel({
   const frameEvents = {
     conversationId,
     revision,
-    coordinator: preview,
+    coordinator: preview!,
     selectMode: active && mode === "preview" && selectMode,
     elementPromptLabels,
     onElementSelected: handleElementSelected,
@@ -361,9 +365,11 @@ export function WorkspacePanel({
                 </button>
               </>
             ) : null}
-            <button className="is-icon" onClick={() => void services.projectArchive.download({ title: conversation.conversation.title, files: conversation.project.files })} aria-label={t.workspace.download} title={t.workspace.download}>
-              <Icon name="download" size={15} />
-            </button>
+            {services ? (
+              <button className="is-icon" onClick={() => void services.projectArchive.download({ title: conversation.conversation.title, files: conversation.project.files })} aria-label={t.workspace.download} title={t.workspace.download}>
+                <Icon name="download" size={15} />
+              </button>
+            ) : null}
           </div>
         </div>
       </header> : null}

@@ -29,6 +29,10 @@ try {
     throw new Error("Browser smoke could not find the PONYX3 app brand");
   }
   console.log("Browser smoke passed.");
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(`::error file=scripts/smoke-browser.mjs,line=1::${message}`);
+  throw error;
 } finally {
   preview.kill("SIGTERM");
 }

@@ -474,7 +474,7 @@ describe("AgentRunController", () => {
       expect(stuckTool.execute).toHaveBeenCalledOnce();
       expect(result.state).toMatchObject({
         status: "failed",
-        error: { code: "action-timeout" },
+        error: { code: "build-timeout" },
       });
       expect(toolSignal?.aborted).toBe(true);
     } finally {

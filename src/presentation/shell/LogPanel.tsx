@@ -67,6 +67,6 @@ export function LogPanel({ conversation, preview, appLogs, onClear }: {
 function safeStringify(value: unknown): string { try { return JSON.stringify(value); } catch { return String(value); } }
 function extractLocation(value: string): { file?: string; line?: number; stack?: string } {
   // Built with RegExp so slashes inside character classes stay valid.
-  const match = value.match(new RegExp("((?:https?:\\/\\/[^\\s)]+|\\/[^\\s):]+|[\\w.-]+\\.(?:tsx?|jsx?|css|html)):(\\d+)(?::\\d+)?"));
+  const match = value.match(new RegExp("((?:https?:\\/\\/[^\\s)]+|\\/[^\\s):]+|[\\w.-]+\\.(?:tsx?|jsx?|css|html))):(\\d+)(?::\\d+)?"));
   return { file: match?.[1], line: match ? Number(match[2]) : undefined, stack: value.includes("\n") ? value : undefined };
 }

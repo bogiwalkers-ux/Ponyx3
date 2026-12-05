@@ -18,10 +18,8 @@ import type { LanguageModelPort } from "../ports/language-model";
 
 const CONSOLE_TOOL_NAME = "get_console_logs";
 const DEFAULT_MAX_ITERATIONS = 60;
-/** Hard deadline for the entire Build Agent run; it never resets between model/tool actions. */
-export const BUILD_TIMEOUT_MS = 5 * 60 * 1000;
-/** Per-action safety deadline, aligned with the whole-run deadline. */
-export const ACTION_TIMEOUT_MS = BUILD_TIMEOUT_MS;
+/** Each individual model request or tool action gets its own five-minute deadline. */
+export const ACTION_TIMEOUT_MS = 5 * 60 * 1000;
 const PROJECT_MUTATION_TOOLS = new Set([
   "init_project",
   "manage_dependencies",
@@ -76,14 +74,11 @@ export class AgentRunController {
     let needsConsoleCheck = false;
     let consoleErrorsNeedFix = false;
     this.abortController ??= new AbortController();
-    const runTimeout = setTimeout(() => {
-      this.abortController?.abort(new DOMException("Build stopped after five minutes.", "TimeoutError"));
-    }, BUILD_TIMEOUT_MS);
     this.change(transitionAgentRun({ status: "idle" }, { type: "start", runId }), observer);
 
     try {
       for (let iteration = 1; iteration <= this.maxIterations; iteration += 1) {
-        if (this.abortController.signal.aborted) return this.abortedResult(messages, observer);
+        if (this.abortController.signal.aborted) return this.cancelled(messages, observer);
         this.change(transitionAgentRun(this.state, { type: "stream-started" }), observer);
 
         const assistantContent: AssistantContent[] = [];
@@ -199,8 +194,6 @@ export class AgentRunController {
       return { state: this.state, messages };
     } catch (error) {
       const abortReason = this.abortController.signal.reason;
-      const buildTimedOut = abortReason instanceof DOMException && abortReason.name === "TimeoutError";
-      if (buildTimedOut) return this.abortedResult(messages, observer);
       if (
         this.abortController.signal.aborted ||
         (error instanceof DOMException && error.name === "AbortError")
@@ -211,13 +204,14 @@ export class AgentRunController {
         code: error instanceof DOMException && error.name === "TimeoutError"
           ? "action-timeout"
           : agentErrorCode(error),
-        message: error instanceof Error ? error.message : "Agent run failed",
+        message: error instanceof DOMException && error.name === "TimeoutError"
+          ? "Aksi dihentikan otomatis setelah berjalan selama lima menit."
+          : error instanceof Error ? error.message : "Agent run failed",
         retryable: true,
       };
       this.change(transitionAgentRun(this.state, { type: "fail", error: failure }), observer);
       return { state: this.state, messages };
     } finally {
-      clearTimeout(runTimeout);
       this.abortController = null;
     }
   }
@@ -280,23 +274,6 @@ export class AgentRunController {
     const last = content.at(-1);
     if (last?.type === type) content[content.length - 1] = { type, text: last.text + delta };
     else content.push({ type, text: delta });
-  }
-
-  private abortedResult(
-    messages: readonly ConversationMessage[],
-    observer: AgentRunObserver,
-  ): AgentRunResult {
-    const reason = this.abortController?.signal.reason;
-    if (reason instanceof DOMException && reason.name === "TimeoutError") {
-      const error = {
-        code: "build-timeout",
-        message: "Build dihentikan otomatis karena sudah berjalan selama lima menit.",
-        retryable: true,
-      };
-      this.change(transitionAgentRun(this.state, { type: "fail", error }), observer);
-      return { state: this.state, messages };
-    }
-    return this.cancelled(messages, observer);
   }
 
   private cancelled(
@@ -386,7 +363,7 @@ function isJsonRecord(value: unknown): value is { readonly [key: string]: unknow
 }
 
 /**
- * Stop the entire Build run at five minutes and signal abort to the active action.
+ * Give each individual model request or tool action a fresh five-minute deadline.
  * Providers and tools must honor the signal to stop their underlying work.
  */
 async function withActionDeadline<T>(

@@ -8,7 +8,7 @@ import type {
   ModelRequest,
   ModelStreamEvent,
 } from "../ports/language-model";
-import { ACTION_TIMEOUT_MS, BUILD_TIMEOUT_MS, AgentRunController } from "./agent-run-controller";
+import { ACTION_TIMEOUT_MS, AgentRunController } from "./agent-run-controller";
 
 class ScriptedModel implements LanguageModelPort {
   readonly requests: ModelRequest[] = [];
@@ -24,39 +24,20 @@ class ScriptedModel implements LanguageModelPort {
 }
 
 describe("AgentRunController", () => {
-  it("enforces a five-minute hard deadline for the entire Build run", () => {
-    expect(BUILD_TIMEOUT_MS).toBe(300_000);
-    expect(ACTION_TIMEOUT_MS).toBe(BUILD_TIMEOUT_MS);
-  });
-  it("does not reset the five-minute deadline between tool and model turns", async () => {
+  it("gives every tool action its own five-minute deadline", async () => {
     vi.useFakeTimers();
     try {
       const ids = new SequentialIdGenerator();
-      let turns = 0;
-      let markSecondTurn!: () => void;
-      const secondTurn = new Promise<void>((resolve) => { markSecondTurn = resolve; });
-      let modelSignal: AbortSignal | undefined;
-      const model: LanguageModelPort = {
-        async *stream(request) {
-          turns += 1;
-          if (turns === 1) {
-            yield {
-              type: "tool-call",
-              callId: ids.next("tool-call"),
-              toolName: "slow",
-              input: {},
-            };
-            yield { type: "finish", reason: "tool-calls" };
-            return;
-          }
-          modelSignal = request.signal;
-          markSecondTurn();
-          await new Promise<void>(() => {});
-          yield { type: "finish", reason: "stop" };
-        },
-      };
+      const model = new ScriptedModel([
+        [
+          { type: "tool-call", callId: ids.next("tool-call"), toolName: "slow", input: {} },
+          { type: "tool-call", callId: ids.next("tool-call"), toolName: "slow", input: {} },
+          { type: "finish", reason: "tool-calls" },
+        ],
+        [{ type: "text-delta", delta: "Completed both actions" }, { type: "finish", reason: "stop" }],
+      ]);
       const slowTool: AgentTool = {
-        definition: { name: "slow", description: "Takes four minutes", inputSchema: {} },
+        definition: { name: "slow", description: "Takes four minutes per action", inputSchema: {} },
         execute: vi.fn(() => new Promise<ToolExecutionResult>((resolve) => {
           setTimeout(() => resolve({ ok: true, value: "done" }), 240_000);
         })),
@@ -67,14 +48,44 @@ describe("AgentRunController", () => {
 
       const run = controller.run([]);
       await vi.advanceTimersByTimeAsync(240_000);
-      await secondTurn;
-      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.advanceTimersByTimeAsync(240_000);
       const result = await run;
 
-      expect(turns).toBe(2);
+      expect(slowTool.execute).toHaveBeenCalledTimes(2);
+      expect(result.state).toMatchObject({ status: "completed" });
+      expect(result.messages.at(-1)).toMatchObject({
+        role: "assistant",
+        content: [{ type: "text", text: "Completed both actions" }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops an individual model request after five minutes when the provider ignores abort", async () => {
+    vi.useFakeTimers();
+    try {
+      let markStarted!: () => void;
+      const started = new Promise<void>((resolve) => { markStarted = resolve; });
+      let modelSignal: AbortSignal | undefined;
+      const model: LanguageModelPort = {
+        async *stream(request) {
+          markStarted();
+          modelSignal = request.signal;
+          await new Promise<void>(() => {});
+          yield { type: "finish", reason: "stop" };
+        },
+      };
+      const controller = new AgentRunController(
+        model, new ToolRegistry(), new SequentialIdGenerator(), new FixedClock(100),
+      );
+      const run = controller.run([]);
+      await started;
+      await vi.advanceTimersByTimeAsync(ACTION_TIMEOUT_MS);
+      const result = await run;
       expect(result.state).toMatchObject({
         status: "failed",
-        error: { code: "build-timeout" },
+        error: { code: "action-timeout" },
       });
       expect(modelSignal?.aborted).toBe(true);
     } finally {
@@ -82,41 +93,38 @@ describe("AgentRunController", () => {
     }
   });
 
-  it("reports build-timeout if the deadline expires between tool and model turns", async () => {
+  it("stops an individual tool action after five minutes when the tool ignores abort", async () => {
     vi.useFakeTimers();
     try {
       const ids = new SequentialIdGenerator();
       const model = new ScriptedModel([[
-        {
-          type: "tool-call",
-          callId: ids.next("tool-call"),
-          toolName: "slow",
-          input: {},
-        },
+        { type: "tool-call", callId: ids.next("tool-call"), toolName: "stuck", input: {} },
         { type: "finish", reason: "tool-calls" },
-      ], [{ type: "finish", reason: "stop" }]]);
-      const slowTool: AgentTool = {
-        definition: { name: "slow", description: "Takes four minutes", inputSchema: {} },
-        execute: vi.fn(() => new Promise<ToolExecutionResult>((resolve) => {
-          setTimeout(() => resolve({ ok: true, value: "done" }), 240_000);
-        })),
+      ]]);
+      let markStarted!: () => void;
+      const started = new Promise<void>((resolve) => { markStarted = resolve; });
+      let toolSignal: AbortSignal | undefined;
+      const stuckTool: AgentTool = {
+        definition: { name: "stuck", description: "Never resolves", inputSchema: {} },
+        execute: vi.fn((_input, context) => {
+          markStarted();
+          toolSignal = context.signal;
+          return new Promise<ToolExecutionResult>(() => {});
+        }),
       };
       const controller = new AgentRunController(
-        model, new ToolRegistry([slowTool]), ids, new FixedClock(100),
+        model, new ToolRegistry([stuckTool]), ids, new FixedClock(100),
       );
-      const run = controller.run([], {
-        onMessage: (message) => {
-          if (message.role === "tool") vi.advanceTimersByTime(60_000);
-        },
-      });
-      await vi.advanceTimersByTimeAsync(240_000);
+      const run = controller.run([]);
+      await started;
+      await vi.advanceTimersByTimeAsync(ACTION_TIMEOUT_MS);
       const result = await run;
-
+      expect(stuckTool.execute).toHaveBeenCalledOnce();
       expect(result.state).toMatchObject({
         status: "failed",
-        error: { code: "build-timeout" },
+        error: { code: "action-timeout" },
       });
-      expect(model.requests).toHaveLength(1);
+      expect(toolSignal?.aborted).toBe(true);
     } finally {
       vi.useRealTimers();
     }

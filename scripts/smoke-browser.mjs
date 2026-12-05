@@ -190,7 +190,9 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             importInput.dispatchEvent(new Event("change", { bubbles: true }));
             await new Promise((resolve) => setTimeout(resolve, 900));
 
-            toolsNav.click();
+            const toolsNavAfterImport = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
+              .find((button) => button.textContent?.trim() === "Tools");
+            toolsNavAfterImport?.click();
             await new Promise((resolve) => setTimeout(resolve, 150));
             const updatedToolCards = Array.from(document.querySelectorAll(".ponyx3-tool-card"));
             const filesCard = updatedToolCards.find((button) => button.textContent?.includes("Files & Code Editor"));
@@ -202,7 +204,8 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!document.querySelector(".cm-editor") || !document.querySelector(".ob-file-tree")) {
               throw new Error("Imported project did not open the code editor");
             }
-            const previewNav = navButtons.find((button) => button.textContent?.trim() === "Preview");
+            const previewNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
+              .find((button) => button.textContent?.trim() === "Preview");
             previewNav?.click();
             await new Promise((resolve) => setTimeout(resolve, 1200));
             const localPreview = document.querySelector(".ob-local-preview iframe");
@@ -215,7 +218,8 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!document.querySelector(".ponyx3-logs-panel.is-visible")) {
               throw new Error("Tools Logs & Diagnostics card did not open Logs");
             }
-            const buildNav = navButtons.find((button) => button.textContent?.trim() === "Build");
+            const buildNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
+              .find((button) => button.textContent?.trim() === "Build");
             buildNav?.click();
             await new Promise((resolve) => setTimeout(resolve, 100));
 

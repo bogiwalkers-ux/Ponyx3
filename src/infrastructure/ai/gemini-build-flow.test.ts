@@ -107,11 +107,13 @@ describe("Gemini-backed Build flow", () => {
       .toContain("tool");
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
-    const firstBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
+    const firstCall = fetchMock.mock.calls[0] as unknown as [RequestInfo | URL, RequestInit];
+    const secondCall = fetchMock.mock.calls[1] as unknown as [RequestInfo | URL, RequestInit];
+    const firstBody = JSON.parse(String(firstCall[1]?.body)) as {
       contents: Array<{ role: string; parts: Array<{ text?: string }> }>;
       tools?: unknown[];
     };
-    const secondBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body)) as {
+    const secondBody = JSON.parse(String(secondCall[1]?.body)) as {
       contents: Array<{ role: string; parts: Array<Record<string, unknown>> }>;
     };
     expect(firstBody.contents[0]?.parts[0]?.text).toContain("Build a simple HTML page");
@@ -123,7 +125,7 @@ describe("Gemini-backed Build flow", () => {
       entry.parts.some((part) => "functionResponse" in part),
     )).toBe(true);
 
-    const [requestUrl, requestInit] = fetchMock.mock.calls[0] as unknown as [RequestInfo | URL, RequestInit];
+    const [requestUrl, requestInit] = firstCall;
     expect(String(requestUrl)).toContain("/models/gemini-3.5-flash-lite:streamGenerateContent");
     expect(new Headers(requestInit.headers).get("x-goog-api-key")).toBe("test-only-gemini-key");
   });

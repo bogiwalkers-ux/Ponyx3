@@ -83,7 +83,7 @@ export class AgentRunController {
 
     try {
       for (let iteration = 1; iteration <= this.maxIterations; iteration += 1) {
-        if (this.abortController.signal.aborted) return this.cancelled(messages, observer);
+        if (this.abortController.signal.aborted) return this.abortedResult(messages, observer);
         this.change(transitionAgentRun(this.state, { type: "stream-started" }), observer);
 
         const assistantContent: AssistantContent[] = [];
@@ -161,7 +161,7 @@ export class AgentRunController {
           observer,
         );
         for (const call of calls) {
-          if (this.abortController.signal.aborted) return this.cancelled(messages, observer);
+          if (this.abortController.signal.aborted) return this.abortedResult(messages, observer);
           const output = await withActionDeadline(
             this.abortController.signal,
             (signal) => this.tools.execute(call.toolName, call.input, { signal }),
@@ -188,6 +188,8 @@ export class AgentRunController {
         this.change(transitionAgentRun(this.state, { type: "tools-completed" }), observer);
       }
 
+      if (this.abortController.signal.aborted) return this.abortedResult(messages, observer);
+
       const error = {
         code: "max-iterations",
         message: `Agent exceeded ${this.maxIterations} iterations`,
@@ -198,15 +200,7 @@ export class AgentRunController {
     } catch (error) {
       const abortReason = this.abortController.signal.reason;
       const buildTimedOut = abortReason instanceof DOMException && abortReason.name === "TimeoutError";
-      if (buildTimedOut) {
-        const failure = {
-          code: "build-timeout",
-          message: "Build dihentikan otomatis karena sudah berjalan selama lima menit.",
-          retryable: true,
-        };
-        this.change(transitionAgentRun(this.state, { type: "fail", error: failure }), observer);
-        return { state: this.state, messages };
-      }
+      if (buildTimedOut) return this.abortedResult(messages, observer);
       if (
         this.abortController.signal.aborted ||
         (error instanceof DOMException && error.name === "AbortError")
@@ -286,6 +280,23 @@ export class AgentRunController {
     const last = content.at(-1);
     if (last?.type === type) content[content.length - 1] = { type, text: last.text + delta };
     else content.push({ type, text: delta });
+  }
+
+  private abortedResult(
+    messages: readonly ConversationMessage[],
+    observer: AgentRunObserver,
+  ): AgentRunResult {
+    const reason = this.abortController?.signal.reason;
+    if (reason instanceof DOMException && reason.name === "TimeoutError") {
+      const error = {
+        code: "build-timeout",
+        message: "Build dihentikan otomatis karena sudah berjalan selama lima menit.",
+        retryable: true,
+      };
+      this.change(transitionAgentRun(this.state, { type: "fail", error }), observer);
+      return { state: this.state, messages };
+    }
+    return this.cancelled(messages, observer);
   }
 
   private cancelled(

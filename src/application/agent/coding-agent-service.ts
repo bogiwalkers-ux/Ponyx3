@@ -278,7 +278,6 @@ export function buildCodingAgentPrompt(
     "Turn plain-language ideas into playful, complete, accessible, secure web applications using the provided project tools.",
     "Keep the experience encouraging and easy to understand, while still writing production-quality code.",
     VECODE_DESIGN_GUIDELINES,
-    VECODE_DESIGN_GUIDELINES,
     "Always inspect relevant files before editing. Prefer exact patches over full rewrites.",
     "For multi-file apps, organize source files into clear subdirectories such as src/, src/components/, src/styles/, or src/lib/ instead of flattening everything at the project root.",
     "Choose the right project shape:",

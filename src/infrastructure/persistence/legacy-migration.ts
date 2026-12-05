@@ -11,7 +11,7 @@ import type {
 import { importLegacyProjectFiles } from "@/domain/project";
 import { ProjectHistory, type ProjectSnapshot } from "@/domain/snapshot";
 import type { MemoryId, MemoryItem } from "@/domain/memory";
-import type { AppSettings } from "@/domain/settings";
+import { DEFAULT_SETTINGS, type AppSettings } from "@/domain/settings";
 import { applyPatch } from "diff";
 import type { Clock } from "@/shared/clock";
 import type { IdGenerator } from "@/shared/id";
@@ -258,12 +258,13 @@ function migrateSettings(state: UnknownRecord): AppSettings {
   const assetSearch = recordOrEmpty(state.assetSearch);
   const system = recordOrEmpty(state.system);
   const legacyUrl = optionalString(ai.apiUrl)?.replace(/\/chat\/completions$/, "");
+  const apiType = enumOr(ai.apiType, ["openai-compatible", "openai", "anthropic", "google"], DEFAULT_SETTINGS.ai.apiType);
   return {
     ai: {
-      apiType: enumOr(ai.apiType, ["openai-compatible", "openai", "anthropic", "google"], "openai-compatible"),
+      apiType,
       apiKey: optionalString(ai.apiKey) ?? "",
-      apiBaseUrl: (optionalString(ai.apiBaseUrl) ?? legacyUrl ?? "").replace(/\/+$/, ""),
-      model: optionalString(ai.model) ?? "",
+      apiBaseUrl: (optionalString(ai.apiBaseUrl) ?? legacyUrl ?? (apiType === "google" ? DEFAULT_SETTINGS.ai.apiBaseUrl : "")).replace(/\/+$/, ""),
+      model: optionalString(ai.model) ?? (apiType === "google" ? DEFAULT_SETTINGS.ai.model : ""),
     },
     webSearch: {
       engine: enumOr(

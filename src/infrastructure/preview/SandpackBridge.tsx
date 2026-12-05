@@ -50,6 +50,35 @@ export function SandpackBridge({
     if (status === "running") coordinator.markCompiling({ conversationId, revision });
   }, [conversationId, coordinator, revision, status]);
 
+  // Capture the actual preview clients registered by SandpackPreview. The provider
+  // status alone cannot tell whether its hidden bundler iframe was mounted or connected.
+  useEffect(() => {
+    const errorMessage = error?.message ?? "(none)";
+    const bundlerState = sandpack.bundlerState
+      ? JSON.stringify(sandpack.bundlerState)
+      : "(not available)";
+    const clients = Object.entries(sandpack.clients ?? {}).map(([clientId, client]) => ({
+      clientId,
+      status: client.status,
+      bundlerURL: client.options?.bundlerURL ?? "(default)",
+      iframeConnected: Boolean(client.iframe?.isConnected),
+      iframeSrc: client.iframe?.getAttribute("src") ?? "(not assigned)",
+      iframeTitle: client.iframe?.getAttribute("title") ?? "(none)",
+    }));
+    const clientState = clients.length > 0 ? JSON.stringify(clients) : "(no registered preview clients)";
+    coordinator.recordConsole({ conversationId, revision }, [{
+      id: `preview-provider-state-${revision}-${status}-${errorMessage}-${clients.map((client) => client.status).join(",")}`,
+      method: status === "timeout" || error ? "error" : "info",
+      data: [
+        `Sandpack provider status: ${status}`,
+        `Environment: ${sandpack.environment}`,
+        `Provider error: ${errorMessage}`,
+        `Bundler state: ${bundlerState}`,
+        `Registered preview clients: ${clientState}`,
+      ],
+    }]);
+  }, [conversationId, coordinator, error, revision, sandpack.bundlerState, sandpack.clients, sandpack.environment, status]);
+
   useEffect(() => {
     const target = { conversationId, revision };
     return listen((message) => {

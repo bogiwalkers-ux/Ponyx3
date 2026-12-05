@@ -18,7 +18,7 @@ import type { LanguageModelPort } from "../ports/language-model";
 
 const CONSOLE_TOOL_NAME = "get_console_logs";
 const DEFAULT_MAX_ITERATIONS = 60;
-/** Maximum duration for one model/tool action. Each new action gets a fresh 5-minute window. */
+/** Each individual model request or tool action gets its own five-minute deadline. */
 export const ACTION_TIMEOUT_MS = 5 * 60 * 1000;
 const PROJECT_MUTATION_TOOLS = new Set([
   "init_project",
@@ -82,37 +82,40 @@ export class AgentRunController {
         this.change(transitionAgentRun(this.state, { type: "stream-started" }), observer);
 
         const assistantContent: AssistantContent[] = [];
-        let finishReason: "stop" | "tool-calls" | "length" = "stop";
-        for await (const event of this.model.stream({
-          systemPrompt: options.systemPrompt,
-          messages: [...messages],
-          tools: this.tools.definitions(),
-          signal: createActionSignal(this.abortController.signal),
-        })) {
-          if (event.type === "text-delta") {
-            this.appendDelta(assistantContent, "text", event.delta);
-            observer.onDelta?.({ type: "text", value: event.delta });
-          } else if (event.type === "reasoning-delta") {
-            this.appendDelta(assistantContent, "reasoning", event.delta);
-            observer.onDelta?.({ type: "reasoning", value: event.delta });
-          } else if (event.type === "tool-call") {
-            assistantContent.push({
-              type: "tool-call",
-              callId: event.callId,
-              toolName: event.toolName,
-              input: event.input,
-            });
-          } else {
-            finishReason = event.reason;
+        const finishReason: { value: "stop" | "tool-calls" | "length" } = { value: "stop" };
+        await withActionDeadline(this.abortController.signal, async (signal) => {
+          for await (const event of this.model.stream({
+            systemPrompt: options.systemPrompt,
+            messages: [...messages],
+            tools: this.tools.definitions(),
+            signal,
+          })) {
+            if (signal.aborted) throw signal.reason ?? createAbortError();
+            if (event.type === "text-delta") {
+              this.appendDelta(assistantContent, "text", event.delta);
+              observer.onDelta?.({ type: "text", value: event.delta });
+            } else if (event.type === "reasoning-delta") {
+              this.appendDelta(assistantContent, "reasoning", event.delta);
+              observer.onDelta?.({ type: "reasoning", value: event.delta });
+            } else if (event.type === "tool-call") {
+              assistantContent.push({
+                type: "tool-call",
+                callId: event.callId,
+                toolName: event.toolName,
+                input: event.input,
+              });
+            } else {
+              finishReason.value = event.reason;
+            }
           }
-        }
+        });
 
         const calls = assistantContent.filter(
           (block): block is Extract<AssistantContent, { type: "tool-call" }> =>
             block.type === "tool-call",
         );
 
-        if (calls.length === 0 || finishReason !== "tool-calls") {
+        if (calls.length === 0 || finishReason.value !== "tool-calls") {
           if (needsConsoleCheck) {
             const result = await this.forceConsoleCheck(messages, observer);
             needsConsoleCheck = false;
@@ -154,9 +157,10 @@ export class AgentRunController {
         );
         for (const call of calls) {
           if (this.abortController.signal.aborted) return this.cancelled(messages, observer);
-          const output = await this.tools.execute(call.toolName, call.input, {
-            signal: createActionSignal(this.abortController.signal),
-          });
+          const output = await withActionDeadline(
+            this.abortController.signal,
+            (signal) => this.tools.execute(call.toolName, call.input, { signal }),
+          );
           if (isProjectMutationTool(call.toolName) && output.ok) {
             needsConsoleCheck = true;
             consoleErrorsNeedFix = false;
@@ -179,6 +183,8 @@ export class AgentRunController {
         this.change(transitionAgentRun(this.state, { type: "tools-completed" }), observer);
       }
 
+      if (this.abortController.signal.aborted) return this.cancelled(messages, observer);
+
       const error = {
         code: "max-iterations",
         message: `Agent exceeded ${this.maxIterations} iterations`,
@@ -187,12 +193,19 @@ export class AgentRunController {
       this.change(transitionAgentRun(this.state, { type: "fail", error }), observer);
       return { state: this.state, messages };
     } catch (error) {
-      if (this.abortController.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
+      if (
+        this.abortController.signal.aborted ||
+        (error instanceof DOMException && error.name === "AbortError")
+      ) {
         return this.cancelled(messages, observer);
       }
       const failure = {
-        code: agentErrorCode(error),
-        message: error instanceof Error ? error.message : "Agent run failed",
+        code: error instanceof DOMException && error.name === "TimeoutError"
+          ? "action-timeout"
+          : agentErrorCode(error),
+        message: error instanceof DOMException && error.name === "TimeoutError"
+          ? "Aksi dihentikan otomatis setelah berjalan selama lima menit."
+          : error instanceof Error ? error.message : "Agent run failed",
         retryable: true,
       };
       this.change(transitionAgentRun(this.state, { type: "fail", error: failure }), observer);
@@ -217,9 +230,11 @@ export class AgentRunController {
     observer.onMessage?.(assistant);
     this.change(transitionAgentRun(this.state, { type: "tools-requested", count: 1 }), observer);
 
-    const output = await this.tools.execute(CONSOLE_TOOL_NAME, {}, {
-      signal: createActionSignal(this.abortController?.signal ?? new AbortController().signal),
-    });
+    const parentSignal = this.abortController?.signal ?? new AbortController().signal;
+    const output = await withActionDeadline(
+      parentSignal,
+      (signal) => this.tools.execute(CONSOLE_TOOL_NAME, {}, { signal }),
+    );
     const toolMessage: ToolMessage = {
       id: this.ids.next("message"),
       role: "tool",
@@ -346,24 +361,47 @@ function isJsonRecord(value: unknown): value is { readonly [key: string]: unknow
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-/** A fresh deadline is created for every model turn and every tool execution. */
-function createActionSignal(parent: AbortSignal): AbortSignal {
-  // Fast path: modern browsers (Chrome 116+, Safari 17.4+, Firefox 124+).
-  if (typeof AbortSignal.timeout === "function" && typeof AbortSignal.any === "function") {
-    return AbortSignal.any([parent, AbortSignal.timeout(ACTION_TIMEOUT_MS)]);
+/**
+ * Give each individual model request or tool action a fresh five-minute deadline.
+ * Providers and tools must honor the signal to stop their underlying work.
+ */
+async function withActionDeadline<T>(
+  parent: AbortSignal,
+  action: (signal: AbortSignal) => Promise<T> | T,
+): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let rejectAbort!: (reason: unknown) => void;
+  const aborted = new Promise<never>((_, reject) => { rejectAbort = reject; });
+  const abort = (reason: unknown) => {
+    if (controller.signal.aborted) return;
+    controller.abort(reason);
+    rejectAbort(reason ?? createAbortError());
+  };
+  const onParentAbort = () => abort(parent.reason ?? createAbortError());
+
+  if (parent.aborted) {
+    onParentAbort();
+  } else {
+    parent.addEventListener("abort", onParentAbort, { once: true });
+    timer = setTimeout(
+      () => abort(new DOMException("The action timed out after five minutes.", "TimeoutError")),
+      ACTION_TIMEOUT_MS,
+    );
   }
 
-  // Fallback for older browsers / Android WebViews without AbortSignal.any.
-  const controller = new AbortController();
-  const abort = (reason?: unknown) => {
-    if (!controller.signal.aborted) controller.abort(reason);
-  };
-  const timer = setTimeout(
-    () => abort(new DOMException("The action timed out.", "TimeoutError")),
-    ACTION_TIMEOUT_MS,
-  );
-  controller.signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
-  if (parent.aborted) abort(parent.reason);
-  else parent.addEventListener("abort", () => abort(parent.reason), { once: true });
-  return controller.signal;
+  try {
+    if (controller.signal.aborted) return await aborted;
+    return await Promise.race([
+      Promise.resolve().then(() => action(controller.signal)),
+      aborted,
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    parent.removeEventListener("abort", onParentAbort);
+  }
+}
+
+function createAbortError(): DOMException {
+  return new DOMException("The operation was aborted.", "AbortError");
 }

@@ -122,10 +122,39 @@ export function SandpackRuntime({
       if (status === "ready" || status === "failed") return;
       if (silentRetryRevision.current !== revision) {
         silentRetryRevision.current = revision;
+        coordinator.recordConsole(target, [{
+          id: `preview-startup-retry-${revision}`,
+          method: "warn",
+          data: ["Preview did not acknowledge readiness within the startup window; restarting the Sandpack runtime once."],
+        }]);
         restart();
         return;
       }
-      coordinator.markFailed(target, "Preview did not load after retrying the runtime.", "unavailable");
+
+      const frame = hostRef.current?.querySelector("iframe");
+      const recentLogs = (coordinator.state(target)?.logs ?? [])
+        .slice(-8)
+        .map((entry) => {
+          const detail = entry.data.map(formatUnknown).join(" ");
+          return `[${entry.method}] ${detail}`;
+        })
+        .join("\n");
+      const diagnostic = [
+        "Preview startup timed out after one automatic runtime restart.",
+        `Runtime boot status: ${bootStatus}`,
+        `Runtime generation: ${generation}`,
+        `Preview iframe found: ${Boolean(frame)}`,
+        `Preview iframe title: ${frame?.getAttribute("title") ?? "(none)"}`,
+        `Preview iframe src: ${frame?.getAttribute("src") ?? "(not assigned)"}`,
+        `Preview iframe sandbox: ${frame?.getAttribute("sandbox") ?? "(not found)"}`,
+        recentLogs ? `Recent preview logs:\n${recentLogs}` : "No preview console messages were captured before timeout.",
+      ].join("\n");
+      coordinator.recordConsole(target, [{
+        id: `preview-startup-timeout-${revision}-${generation}`,
+        method: "error",
+        data: [diagnostic],
+      }]);
+      coordinator.markFailed(target, diagnostic, "unavailable");
     }, PREVIEW_READY_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
   }, [conversationId, coordinator, generation, restart, revision]);

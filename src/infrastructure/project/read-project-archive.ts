@@ -36,11 +36,8 @@ export async function readProjectArchive(file: File): Promise<{
     if (entry.path === root) continue;
     const path = root ? entry.path.slice(root.length + 1) as ProjectPath : entry.path;
     if (entry.file.dir) { directories.add(path); continue; }
-    let bytes: Uint8Array;
-    try { bytes = await entry.file.async("uint8array"); }
-    catch { throw new ProjectArchiveImportError("invalidZip", path); }
+    const bytes = await readEntryBytes(entry, remainingBytes);
     remainingBytes -= bytes.byteLength;
-    if (remainingBytes < 0) throw new ProjectArchiveImportError("tooLarge");
     files.set(path, decodeOrEncodeBinary(bytes, path));
   }
   if (files.size === 0) throw new ProjectArchiveImportError("empty");
@@ -56,6 +53,61 @@ export async function readProjectArchive(file: File): Promise<{
     template: resolvePreviewTemplate(previewFiles, typescript ? "vite-react-ts" : "vite-react"),
     project: { files, directories },
   };
+}
+
+/**
+ * Stream archive entries into a bounded buffer. JSZip's async("uint8array")
+ * accumulates the entire decompressed entry before returning, which lets a
+ * small ZIP bomb allocate far beyond the import limit before we can reject it.
+ */
+interface ZipEntryStream {
+  on(event: "data", listener: (chunk: Uint8Array) => void): this;
+  on(event: "error", listener: (error: unknown) => void): this;
+  on(event: "end", listener: () => void): this;
+  pause(): this;
+  resume(): this;
+}
+
+type StreamableZipFile = JSZip.JSZipObject & {
+  internalStream(type: "uint8array"): ZipEntryStream;
+};
+
+function readEntryBytes(entry: ArchiveEntry, maxBytes: number): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const stream = (entry.file as StreamableZipFile).internalStream("uint8array");
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    let settled = false;
+
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      stream.pause();
+      reject(error);
+    };
+
+    stream.on("data", (chunk) => {
+      totalBytes += chunk.byteLength;
+      if (totalBytes > maxBytes) {
+        fail(new ProjectArchiveImportError("tooLarge"));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    stream.on("error", () => fail(new ProjectArchiveImportError("invalidZip", entry.path)));
+    stream.on("end", () => {
+      if (settled) return;
+      settled = true;
+      const result = new Uint8Array(totalBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        result.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      resolve(result);
+    });
+    stream.resume();
+  });
 }
 
 function decodeOrEncodeBinary(bytes: Uint8Array, path: string): string {

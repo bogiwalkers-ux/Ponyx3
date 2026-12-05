@@ -10,8 +10,8 @@ const chrome =
 const url = `http://127.0.0.1:${port}/?smoke=${Date.now()}`;
 
 const preview = spawn(
-  "pnpm",
-  ["preview", "--host", "127.0.0.1", "--port", String(port)],
+  process.execPath,
+  [join(process.cwd(), "node_modules", "vite", "bin", "vite.js"), "preview", "--host", "127.0.0.1", "--port", String(port)],
   { stdio: ["ignore", "pipe", "pipe"] },
 );
 let previewOutput = "";
@@ -24,19 +24,15 @@ preview.stderr.on("data", (chunk) => {
 
 try {
   await waitForPreview(preview, url);
-  const required = [
-    ["Open Vibe Coding", "AI数学思维素养课"],
-    ["What little app should we create today?", "今天想创造什么小应用？"],
-    ["The creation appears here live", "作品会实时显示在这里"],
-  ];
   const dom = await dumpDom(url, chrome);
-  const missing = required
-    .filter((alternatives) => alternatives.every((text) => !dom.includes(text)))
-    .map((alternatives) => alternatives.join(" / "));
-  if (missing.length > 0) {
-    throw new Error(`Browser smoke missing UI text: ${missing.join(", ")}`);
+  if (!dom.includes("PONYX3")) {
+    throw new Error("Browser smoke could not find the PONYX3 app brand");
   }
   console.log("Browser smoke passed.");
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(`::error file=scripts/smoke-browser.mjs,line=1::${message}`);
+  throw error;
 } finally {
   preview.kill("SIGTERM");
 }
@@ -77,6 +73,7 @@ function dumpDom(targetUrl, chromePath) {
     const profile = mkdtempSync(join(tmpdir(), "open-vibe-coding-chrome-smoke-"));
     const child = spawn(chromePath, [
       "--headless=new",
+      "--no-sandbox",
       "--disable-gpu",
       "--disable-cache",
       `--user-data-dir=${profile}`,
@@ -86,7 +83,7 @@ function dumpDom(targetUrl, chromePath) {
     const timeout = setTimeout(() => {
       child.kill("SIGTERM");
       done(reject, new Error(`Chrome timed out. stderr:\n${error}`));
-    }, 20_000);
+    }, 45_000);
     const done = (fn, value) => {
       if (settled) return;
       settled = true;
@@ -126,28 +123,121 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
     const timeout = setTimeout(() => {
       socket.close();
       reject(new Error("Timed out reading browser DOM"));
-    }, 5_000);
+    }, 30_000);
     socket.addEventListener("open", () => {
       socket.send(JSON.stringify({
         id: 1,
         method: "Runtime.evaluate",
         params: {
-          expression: `(() => {
+          expression: `(async () => {
             const chat = document.querySelector(".ob-chat");
             const header = document.querySelector(".ob-chat-header");
             const title = document.querySelector(".ob-chat-header strong");
-            if (chat && header && title) {
-              title.textContent = "html <!DOCTYPE html> <html lang=zh-CN> <head>".repeat(40);
-              const chatRect = chat.getBoundingClientRect();
-              const headerRect = header.getBoundingClientRect();
-              const titleRect = title.getBoundingClientRect();
-              if (headerRect.width > chatRect.width + 1 || titleRect.right > chatRect.right + 1) {
-                throw new Error("Long conversation title overflowed the chat column");
-              }
+            const composer = document.querySelector(".ob-composer textarea");
+            const importZip = document.querySelector(".ponyx3-import-zip");
+            const brand = document.querySelector(".ponyx3-brand strong");
+            if (!chat || !header || !title || !composer || !importZip || !brand) {
+              throw new Error("Build UI is missing its chat input, ZIP import control, or brand");
+            }
+            if (title.textContent?.trim() !== "Build" || brand.textContent?.trim() !== "PONYX3") {
+              throw new Error("Build panel or PONYX3 brand did not render correctly");
+            }
+
+            const settingsButton = document.querySelector('.ponyx3-top-actions button[aria-label="Settings"]');
+            if (!(settingsButton instanceof HTMLButtonElement)) {
+              throw new Error("Settings button is missing");
+            }
+            settingsButton.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            const settings = document.querySelector(".ob-settings");
+            const apiKeyInput = settings?.querySelector('input[type="password"]');
+            const apiKeyStatus = settings?.querySelector('[role="status"]');
+            if (!settings || !apiKeyInput || !apiKeyStatus || !apiKeyStatus.textContent?.includes("API key belum diisi")) {
+              throw new Error("Settings status missing: dialog=" + Boolean(settings) + ", keyInput=" + Boolean(apiKeyInput) + ", status=" + (apiKeyStatus?.textContent ?? "none"));
+            }
+            settings.querySelector("header .ob-icon-button")?.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            if (document.querySelector(".ob-settings")) {
+              throw new Error("Settings close button did not close the dialog");
+            }
+
+            const navButtons = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"));
+            const toolsNav = navButtons.find((button) => button.textContent?.trim() === "Tools");
+            if (!(toolsNav instanceof HTMLButtonElement)) {
+              throw new Error("Tools navigation button is missing");
+            }
+            toolsNav.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            const toolCards = Array.from(document.querySelectorAll(".ponyx3-tool-card"));
+            if (toolCards.length !== 7) {
+              throw new Error("Expected 7 functional Tools cards, found " + toolCards.length);
+            }
+            const importCard = toolCards.find((button) => button.textContent?.includes("Import ZIP"));
+            const importInput = document.querySelector(".ponyx3-tools-file-input");
+            if (!(importCard instanceof HTMLButtonElement) || !(importInput instanceof HTMLInputElement)) {
+              throw new Error("Tools ZIP import control is missing");
+            }
+            let importWasTriggered = false;
+            importInput.click = () => { importWasTriggered = true; };
+            importCard.click();
+            if (!importWasTriggered) {
+              throw new Error("Tools Import ZIP card is not connected to the file input");
+            }
+
+            // Import a real, harmless ZIP fixture to exercise the project pipeline without an AI provider.
+            const zipBase64 = "UEsDBBQAAAAIABpyhV0clcFoiwAAAMsAAAAKAAAAaW5kZXguaHRtbG2OMQ7CMAxFrxKyowixMLhe2AEVBhjTxKhRmyaizpDbYzWMLB7+s9837HxyXDOpkeOM8JtkPUIktsqN9rMSd7rwe3/SCBx4JrxdL6/nUd1jmkg9aGUwDYBpx0PyVRQ2LKI7/NuXFIbCnBYVfKdZQo3nObhJRQLTEELeaCoCezFXMFlKmti0FrN9/QVQSwECFAMUAAAACAAacoVdHJXBaIsAAADLAAAACgAAAAAAAAAAAAAAgAEAAAAAaW5kZXguaHRtbFBLBQYAAAAAAQABADgAAACzAAAAAAA=";
+            const zipBytes = Uint8Array.from(atob(zipBase64), (character) => character.charCodeAt(0));
+            const zipFile = new File([zipBytes], "pony-smoke.zip", { type: "application/zip" });
+            const transfer = new DataTransfer();
+            transfer.items.add(zipFile);
+            Object.defineProperty(importInput, "files", { configurable: true, value: transfer.files });
+            importInput.dispatchEvent(new Event("change", { bubbles: true }));
+            await new Promise((resolve) => setTimeout(resolve, 1800));
+
+            const toolsNavAfterImport = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
+              .find((button) => button.textContent?.trim() === "Tools");
+            toolsNavAfterImport?.click();
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            const updatedToolCards = Array.from(document.querySelectorAll(".ponyx3-tool-card"));
+            const filesCard = updatedToolCards.find((button) => button.textContent?.includes("Files & Code Editor"));
+            if (!(filesCard instanceof HTMLButtonElement) || filesCard.disabled) {
+              throw new Error("Imported project did not enable Files & Code Editor without an AI provider");
+            }
+            filesCard.click();
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            if (!document.querySelector(".cm-editor") || !document.querySelector(".ob-file-tree")) {
+              throw new Error("Imported project did not open the code editor");
+            }
+            const previewNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
+              .find((button) => button.textContent?.trim() === "Preview");
+            previewNav?.click();
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            const localPreview = document.querySelector(".ob-local-preview iframe");
+            if (!(localPreview instanceof HTMLIFrameElement) || !localPreview.getAttribute("srcdoc")?.includes("PONYX3 Smoke Test")) {
+              throw new Error("Imported static HTML preview did not load without an AI provider");
+            }
+            const logsCard = Array.from(document.querySelectorAll(".ponyx3-tool-card")).find((button) => button.textContent?.includes("Logs & Diagnostics"));
+            logsCard?.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            if (!document.querySelector(".ponyx3-logs-panel.is-visible")) {
+              throw new Error("Tools Logs & Diagnostics card did not open Logs");
+            }
+            const buildNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
+              .find((button) => button.textContent?.trim() === "Build");
+            buildNav?.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+
+            title.textContent = "html <!DOCTYPE html> <html lang=zh-CN> <head>".repeat(40);
+            const chatRect = chat.getBoundingClientRect();
+            const headerRect = header.getBoundingClientRect();
+            const titleRect = title.getBoundingClientRect();
+            if (headerRect.width > chatRect.width + 1 || titleRect.right > chatRect.right + 1) {
+              throw new Error("Long conversation title overflowed the chat column");
             }
             return document.documentElement.outerHTML;
           })()`,
           returnByValue: true,
+          awaitPromise: true,
         },
       }));
     });

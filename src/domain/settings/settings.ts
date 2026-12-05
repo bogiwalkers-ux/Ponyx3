@@ -86,6 +86,13 @@ type SettingsInput = {
 
 export function normalizeSettings(settings: AppSettings | SettingsInput): AppSettings {
   const ai = { ...DEFAULT_SETTINGS.ai, ...settings.ai };
+  // Older migrations could persist an empty OpenRouter selection as the default.
+  // Treat only that unconfigured legacy sentinel as a fresh Gemini installation;
+  // a manually selected provider has a base URL and is therefore preserved.
+  const effectiveAi = ai.apiType === "openai-compatible" &&
+    !ai.apiKey.trim() && !ai.apiBaseUrl.trim() && !ai.model.trim()
+    ? DEFAULT_SETTINGS.ai
+    : ai;
   const webSearch = { ...DEFAULT_SETTINGS.webSearch, ...settings.webSearch };
   const assetSearch = { ...DEFAULT_SETTINGS.assetSearch, ...settings.assetSearch };
   const system = { ...DEFAULT_SETTINGS.system, ...settings.system };
@@ -93,10 +100,10 @@ export function normalizeSettings(settings: AppSettings | SettingsInput): AppSet
 
   return {
     ai: {
-      apiType: enumOr(ai.apiType, ["openai-compatible", "openai", "anthropic", "google"], DEFAULT_SETTINGS.ai.apiType),
-      apiKey: stringOrDefault(ai.apiKey, DEFAULT_SETTINGS.ai.apiKey).trim(),
-      apiBaseUrl: trimTrailingSlash(stringOrDefault(ai.apiBaseUrl, DEFAULT_SETTINGS.ai.apiBaseUrl).trim()),
-      model: stringOrDefault(ai.model, DEFAULT_SETTINGS.ai.model).trim(),
+      apiType: enumOr(effectiveAi.apiType, ["openai-compatible", "openai", "anthropic", "google"], DEFAULT_SETTINGS.ai.apiType),
+      apiKey: stringOrDefault(effectiveAi.apiKey, DEFAULT_SETTINGS.ai.apiKey).trim(),
+      apiBaseUrl: trimTrailingSlash(stringOrDefault(effectiveAi.apiBaseUrl, DEFAULT_SETTINGS.ai.apiBaseUrl).trim()),
+      model: stringOrDefault(effectiveAi.model, DEFAULT_SETTINGS.ai.model).trim(),
     },
     webSearch: {
       engine: enumOr(webSearch.engine, ["tavily", "firecrawl", "builtin", "disabled"], DEFAULT_SETTINGS.webSearch.engine),

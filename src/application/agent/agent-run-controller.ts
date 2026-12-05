@@ -358,7 +358,7 @@ function isJsonRecord(value: unknown): value is { readonly [key: string]: unknow
 }
 
 /**
- * Stop awaiting each model/tool action at its five-minute deadline and signal abort.
+ * Stop awaiting each model/tool action at its three-minute deadline and signal abort.
  * Providers and tools must honor the signal to stop their underlying work.
  */
 async function withActionDeadline<T>(

@@ -8,7 +8,13 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(() => {
   return {
     base: process.env.VITE_BASE_PATH ?? "/",
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      // Sandpack's worker/preview runtime can replace the React Refresh globals.
+      // This hook-only bridge has no JSX, so keep it out of Fast Refresh to
+      // prevent a later lazy import from throwing "can't detect preamble".
+      react({ exclude: /SandpackBridge\.tsx$/ }),
+      tailwindcss(),
+    ],
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),
@@ -38,7 +44,7 @@ export default defineConfig(() => {
     //
     // 1. prevent Vite from obscuring rust errors
     clearScreen: false,
-    // 2. tauri expects a fixed port, fail if that port is not available
+    // 2. tauri expects a fixed port, fail if a port is not available
     server: {
       port: 8080,
       strictPort: false,

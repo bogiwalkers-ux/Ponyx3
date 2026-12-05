@@ -46,6 +46,16 @@ describe("Gemini-backed Build flow", () => {
           index: 0,
         }],
       },
+      {
+        candidates: [{
+          content: {
+            role: "model",
+            parts: [{ text: "The preview check is clear. Build completed successfully." }],
+          },
+          finishReason: "STOP",
+          index: 0,
+        }],
+      },
     ];
     const fetchMock = vi.fn(async () => {
       const payload = responses.shift();
@@ -105,7 +115,7 @@ describe("Gemini-backed Build flow", () => {
     });
     expect(session.snapshot().conversations[created.value].conversation.messages.map((message) => message.role))
       .toContain("tool");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
 
     const firstCall = fetchMock.mock.calls[0] as unknown as [RequestInfo | URL, RequestInit];
     const secondCall = fetchMock.mock.calls[1] as unknown as [RequestInfo | URL, RequestInit];

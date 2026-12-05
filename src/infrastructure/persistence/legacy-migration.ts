@@ -11,7 +11,7 @@ import type {
 import { importLegacyProjectFiles } from "@/domain/project";
 import { ProjectHistory, type ProjectSnapshot } from "@/domain/snapshot";
 import type { MemoryId, MemoryItem } from "@/domain/memory";
-import type { AppSettings } from "@/domain/settings";
+import { DEFAULT_SETTINGS, type AppSettings } from "@/domain/settings";
 import { applyPatch } from "diff";
 import type { Clock } from "@/shared/clock";
 import type { IdGenerator } from "@/shared/id";

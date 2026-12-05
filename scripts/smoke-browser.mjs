@@ -181,7 +181,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             }
 
             // Import a real, harmless ZIP fixture to exercise the project pipeline without an AI provider.
-            const zipBase64 = "UEsDBBQAAAAIAFFxhV203nwB1AAAAEEBAAAKAAAAaW5kZXguaHRtbHWQP0/DMBDFv4oxSzMQC7EgcfHSCSG1qGWAMXUO1Wr8p86zRL49bhxGlhvuvfvdvaO7IRjMkcUZbtS0Vu4HTY7RC3Pu08ToZMb3w7PUBIuR9ft+9/X5JI4uXFh88ARSVSBVh09hmAuit77gHv/8ry6GhHWgtOmUgeCFHTqJ0pR6O1pzEY5JVUlTXNSQi3go6JlU1DSZZCN0OT479mivmdN85JENQtrI+wXWtMGbG6/bNN3/3hu6acE/2AaP4ujkIXtYx2L/Jl9IrctI1TiqZlPLr34BUEsDBBQAAAAIAFFxhV1BcF+ETQAAAE8AAAALAAAAc3JjL0FwcC50c3hLrSjILypRSElNSyzNKVFIK81LLsnMz1NwLCjQ0KxWKEotKS3KU7DJTczMs7PJMLQL8PeLjDBWCM7Nz05VCEktLrHRB4ra6IMVKNQCAFBLAQIUAxQAAAAIAFFxhV203nwB1AAAAEEBAAAKAAAAAAAAAAAAAACAAQAAAABpbmRleC5odG1sUEsBAhQDFAAAAAgAUXGFXUFwX4RNAAAATwAAAAsAAAAAAAAAAAAAAIAB/AAAAHNyYy9BcHAudHN4UEsFBgAAAAACAAIAcQAAAHIBAAAAAA==";
+            const zipBase64 = "UEsDBBQAAAAIABpyhV0clcFoiwAAAMsAAAAKAAAAaW5kZXguaHRtbG2OMQ7CMAxFrxKyowixMLhe2AEVBhjTxKhRmyaizpDbYzWMLB7+s9837HxyXDOpkeOM8JtkPUIktsqN9rMSd7rwe/SCBx4JrxdL6/nUd1jmkg9aGUwDYBpx0PyVRQ2LKI7/NuXFIbCnBYVfKdZQo3nObhJRQLTEELeaCoCezFXMFlKmti0FrN9/QVQSwECFAMUAAAACAAacoVdHJXBaIsAAADLAAAACgAAAAAAAAAAAAAAgAEAAAAAaW5kZXguaHRtbFBLBQYAAAAAAQABADgAAACzAAAAAAA=";
             const zipBytes = Uint8Array.from(atob(zipBase64), (character) => character.charCodeAt(0));
             const zipFile = new File([zipBytes], "pony-smoke.zip", { type: "application/zip" });
             const transfer = new DataTransfer();

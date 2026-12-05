@@ -50,6 +50,24 @@ export function SandpackBridge({
     if (status === "running") coordinator.markCompiling({ conversationId, revision });
   }, [conversationId, coordinator, revision, status]);
 
+  // Keep provider lifecycle details available when the preview iframe never receives a URL.
+  useEffect(() => {
+    const errorMessage = error?.message ?? "(none)";
+    const bundlerState = sandpack.bundlerState
+      ? JSON.stringify(sandpack.bundlerState)
+      : "(not available)";
+    coordinator.recordConsole({ conversationId, revision }, [{
+      id: `preview-provider-state-${revision}-${status}-${errorMessage}`,
+      method: status === "timeout" || error ? "error" : "info",
+      data: [
+        `Sandpack provider status: ${status}`,
+        `Environment: ${sandpack.environment}`,
+        `Provider error: ${errorMessage}`,
+        `Bundler state: ${bundlerState}`,
+      ],
+    }]);
+  }, [conversationId, coordinator, error, revision, sandpack.bundlerState, sandpack.environment, status]);
+
   useEffect(() => {
     const target = { conversationId, revision };
     return listen((message) => {

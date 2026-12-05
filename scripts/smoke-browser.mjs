@@ -138,6 +138,52 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (title.textContent?.trim() !== "Build" || brand.textContent?.trim() !== "PONYX3") {
               throw new Error("Build panel or PONYX3 brand did not render correctly");
             }
+
+            const settingsButton = document.querySelector('button[aria-label="Settings"]');
+            if (!(settingsButton instanceof HTMLButtonElement)) {
+              throw new Error("Settings button is missing");
+            }
+            settingsButton.click();
+            const settings = document.querySelector(".ob-settings");
+            const apiKeyInput = settings?.querySelector('input[type="password"]');
+            const apiKeyStatus = settings?.querySelector('[role="status"]');
+            if (!settings || !apiKeyInput || !apiKeyStatus || !apiKeyStatus.textContent?.includes("API key belum diisi")) {
+              throw new Error("Settings does not show the API key field and missing-key status");
+            }
+            settings.querySelector("header .ob-icon-button")?.click();
+            if (document.querySelector(".ob-settings")) {
+              throw new Error("Settings close button did not close the dialog");
+            }
+
+            const navButtons = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"));
+            const toolsNav = navButtons.find((button) => button.textContent?.trim() === "Tools");
+            if (!(toolsNav instanceof HTMLButtonElement)) {
+              throw new Error("Tools navigation button is missing");
+            }
+            toolsNav.click();
+            const toolCards = Array.from(document.querySelectorAll(".ponyx3-tool-card"));
+            if (toolCards.length !== 7) {
+              throw new Error(`Expected 7 functional Tools cards, found ${toolCards.length}`);
+            }
+            const importCard = toolCards.find((button) => button.textContent?.includes("Import ZIP"));
+            const importInput = document.querySelector(".ponyx3-tools-file-input");
+            if (!(importCard instanceof HTMLButtonElement) || !(importInput instanceof HTMLInputElement)) {
+              throw new Error("Tools ZIP import control is missing");
+            }
+            let importWasTriggered = false;
+            importInput.click = () => { importWasTriggered = true; };
+            importCard.click();
+            if (!importWasTriggered) {
+              throw new Error("Tools Import ZIP card is not connected to the file input");
+            }
+            const logsCard = toolCards.find((button) => button.textContent?.includes("Logs & Diagnostics"));
+            logsCard?.click();
+            if (!document.querySelector(".ponyx3-logs-panel.is-visible")) {
+              throw new Error("Tools Logs & Diagnostics card did not open Logs");
+            }
+            const buildNav = navButtons.find((button) => button.textContent?.trim() === "Build");
+            buildNav?.click();
+
             title.textContent = "html <!DOCTYPE html> <html lang=zh-CN> <head>".repeat(40);
             const chatRect = chat.getBoundingClientRect();
             const headerRect = header.getBoundingClientRect();

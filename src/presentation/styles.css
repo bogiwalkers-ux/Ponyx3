@@ -2403,22 +2403,37 @@ body { min-width: 320px; }
 .ponyx3-log-footnote { color:var(--ob-text-muted); font-size:10px; line-height:1.5; }
 @media(max-width:620px) { .ponyx3-log-header { flex-direction:column; } .ponyx3-log-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } .ponyx3-log-row { padding:9px; } .ponyx3-log-meta { flex-direction:column; gap:2px; } .ponyx3-log-meta time { text-align:left; } }
 
-/* On a phone, keep desktop preview at a real desktop CSS viewport and scale
-   the rendered frame down to fit. This makes responsive breakpoints differ
-   from the mobile device preview instead of rendering both at phone width. */
-@media (max-width: 700px) {
-  .ob-device-desktop .sp-preview-container,
-  .ob-device-desktop .sp-preview {
-    overflow: hidden;
-  }
+/* Render each device at its real CSS viewport width, then scale the whole
+   viewport to fit the available preview panel without changing breakpoints. */
+.ob-preview-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
 
-  .ob-device-desktop .sp-preview-container iframe,
-  .ob-device-desktop .sp-preview iframe,
-  .ob-device-desktop .ob-local-preview iframe {
-    width: 1024px !important;
-    max-width: none !important;
-    height: 277.78% !important;
-    transform: scale(0.36);
-    transform-origin: top left;
-  }
+.ob-device-viewport {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ob-device-stage {
+  flex: 0 0 auto;
+  min-width: 0;
+  transform-origin: top center;
+}
+
+.ob-device-stage > .sp-layout,
+.ob-device-stage .sp-wrapper,
+.ob-device-stage .sp-layout,
+.ob-device-stage .ob-preview-runtime,
+.ob-device-stage .ob-preview-main {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
 }

@@ -2282,6 +2282,26 @@ button, input, textarea, select { accent-color: #a855f7; }
   .ob-preview-frame { min-height: 0; }
   .ob-chat-messages { padding-inline: 12px; }
 }
+@media (max-width: 600px) {
+  /* Keep device selectors visible on narrow phones: move workspace actions
+     to their own row instead of letting them overflow off the right edge. */
+  .ob-workspace-toolbar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .ob-workspace-toolbar-actions {
+    flex: 1 0 100%;
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .ob-workspace-toolbar-actions > .ob-segmented {
+    margin-right: 0;
+  }
+  .ob-workspace-toolbar .ob-segmented {
+    margin-right: 4px;
+  }
+}
 @media (max-width: 420px) {
   .ob-workspace-shell { flex-basis: 38%; }
   .ob-chat { flex-basis: 62%; }

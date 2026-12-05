@@ -156,7 +156,7 @@ export class AgentRunController {
           observer,
         );
         for (const call of calls) {
-          if (this.abortController.signal.aborted) return this.abortedResult(messages, observer);
+          if (this.abortController.signal.aborted) return this.cancelled(messages, observer);
           const output = await withActionDeadline(
             this.abortController.signal,
             (signal) => this.tools.execute(call.toolName, call.input, { signal }),
@@ -183,7 +183,7 @@ export class AgentRunController {
         this.change(transitionAgentRun(this.state, { type: "tools-completed" }), observer);
       }
 
-      if (this.abortController.signal.aborted) return this.abortedResult(messages, observer);
+      if (this.abortController.signal.aborted) return this.cancelled(messages, observer);
 
       const error = {
         code: "max-iterations",
@@ -193,7 +193,6 @@ export class AgentRunController {
       this.change(transitionAgentRun(this.state, { type: "fail", error }), observer);
       return { state: this.state, messages };
     } catch (error) {
-      const abortReason = this.abortController.signal.reason;
       if (
         this.abortController.signal.aborted ||
         (error instanceof DOMException && error.name === "AbortError")

@@ -57,12 +57,12 @@ export function LogPanel({ conversation, preview, appLogs, onClear }: {
   const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
   const copyEntry = async (row: AppLogEntry) => {
     const text = [
-      `[\${row.level.toUpperCase()}] \${row.source}`,
-      `Time: \${new Date(row.time).toISOString()}`,
-      row.file ? `Location: \${row.file}\${row.line ? `:\${row.line}` : ""}` : "",
+      `[${row.level.toUpperCase()}] ${row.source}`,
+      `Time: ${new Date(row.time).toISOString()}`,
+      row.file ? `Location: ${row.file}${row.line ? `:${row.line}` : ""}` : "",
       "",
       row.message,
-      row.detail ? `\nDETAIL / STACK TRACE\n\${row.detail}` : "",
+      row.detail ? `\nDETAIL / STACK TRACE\n${row.detail}` : "",
     ].filter(Boolean).join("\n");
     try {
       if (navigator.clipboard?.writeText) {

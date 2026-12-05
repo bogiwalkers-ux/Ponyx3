@@ -145,6 +145,36 @@ export class ApplicationSession {
     });
   }
 
+  resetConversation(id: ConversationId): Promise<Result<void, ApplicationError>> {
+    return this.enqueue(async () => {
+      const persisted = this.database.conversations[id];
+      if (!persisted) return this.notFound(id);
+      const { compressedContext: _removedContext, ...withoutCompressedContext } = persisted;
+      const reset: PersistedConversation = {
+        ...withoutCompressedContext,
+        conversation: {
+          ...persisted.conversation,
+          messages: [],
+          projectRevision: 0,
+          updatedAt: this.clock.now(),
+        },
+        project: {
+          revision: 0,
+          files: {},
+          directories: [],
+          initialized: false,
+        },
+      };
+      const committed = await this.commit({
+        ...this.database,
+        conversations: { ...this.database.conversations, [id]: reset },
+        snapshots: { ...this.database.snapshots, [id]: [] },
+      });
+      if (committed.ok) this.workspaces.delete(id);
+      return committed;
+    });
+  }
+
   deleteConversation(id: ConversationId): Promise<Result<void, ApplicationError>> {
     return this.enqueue(async () => {
       if (!this.database.conversations[id]) return this.notFound(id);

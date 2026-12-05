@@ -138,7 +138,7 @@ export function SandpackRuntime({
           const detail = entry.data.map(formatUnknown).join(" ");
           return `[${entry.method}] ${detail}`;
         })
-        .join("\\n");
+        .join("\n");
       const diagnostic = [
         "Preview startup timed out after one automatic runtime restart.",
         `Runtime boot status: ${bootStatus}`,
@@ -147,8 +147,8 @@ export function SandpackRuntime({
         `Preview iframe title: ${frame?.getAttribute("title") ?? "(none)"}`,
         `Preview iframe src: ${frame?.getAttribute("src") ?? "(not assigned)"}`,
         `Preview iframe sandbox: ${frame?.getAttribute("sandbox") ?? "(not found)"}`,
-        recentLogs ? `Recent preview logs:\\n${recentLogs}` : "No preview console messages were captured before timeout.",
-      ].join("\\n");
+        recentLogs ? `Recent preview logs:\n${recentLogs}` : "No preview console messages were captured before timeout.",
+      ].join("\n");
       coordinator.recordConsole(target, [{
         id: `preview-startup-timeout-${revision}-${generation}`,
         method: "error",

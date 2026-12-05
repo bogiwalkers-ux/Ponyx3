@@ -190,7 +190,10 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             importInput.dispatchEvent(new Event("change", { bubbles: true }));
             await new Promise((resolve) => setTimeout(resolve, 900));
 
-            const filesCard = toolCards.find((button) => button.textContent?.includes("Files & Code Editor"));
+            toolsNav.click();
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            const updatedToolCards = Array.from(document.querySelectorAll(".ponyx3-tool-card"));
+            const filesCard = updatedToolCards.find((button) => button.textContent?.includes("Files & Code Editor"));
             if (!(filesCard instanceof HTMLButtonElement) || filesCard.disabled) {
               throw new Error("Imported project did not enable Files & Code Editor without an AI provider");
             }
@@ -206,7 +209,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!(localPreview instanceof HTMLIFrameElement) || !localPreview.getAttribute("srcdoc")?.includes("PONYX3 Smoke Test")) {
               throw new Error("Imported static HTML preview did not load without an AI provider");
             }
-            const logsCard = toolCards.find((button) => button.textContent?.includes("Logs & Diagnostics"));
+            const logsCard = Array.from(document.querySelectorAll(".ponyx3-tool-card")).find((button) => button.textContent?.includes("Logs & Diagnostics"));
             logsCard?.click();
             await new Promise((resolve) => setTimeout(resolve, 100));
             if (!document.querySelector(".ponyx3-logs-panel.is-visible")) {

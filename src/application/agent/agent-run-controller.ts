@@ -18,8 +18,8 @@ import type { LanguageModelPort } from "../ports/language-model";
 
 const CONSOLE_TOOL_NAME = "get_console_logs";
 const DEFAULT_MAX_ITERATIONS = 60;
-/** Maximum duration for one model/tool action. Each new action gets a fresh 5-minute window. */
-export const ACTION_TIMEOUT_MS = 5 * 60 * 1000;
+/** Maximum duration for one model/tool action. Each new action gets a fresh 3-minute window. */
+export const ACTION_TIMEOUT_MS = 3 * 60 * 1000;
 const PROJECT_MUTATION_TOOLS = new Set([
   "init_project",
   "manage_dependencies",
@@ -381,7 +381,7 @@ async function withActionDeadline<T>(
   } else {
     parent.addEventListener("abort", onParentAbort, { once: true });
     timer = setTimeout(
-      () => abort(new DOMException("The action timed out after five minutes.", "TimeoutError")),
+      () => abort(new DOMException("The action timed out after three minutes.", "TimeoutError")),
       ACTION_TIMEOUT_MS,
     );
   }

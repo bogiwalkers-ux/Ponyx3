@@ -127,6 +127,34 @@ export function buildPreviewErrorCaptureScript(
       colno: event.colno,
       stack: event.error && event.error.stack ? String(event.error.stack) : "",
     });
+    // A failed module script often hides the useful Vite transform response
+    // behind a generic browser "error" event. Probe only same-origin resources
+    // and report a bounded response excerpt only for non-2xx responses.
+    if (resourceUrl) {
+      try {
+        const parsed = new URL(resourceUrl, document.baseURI);
+        if (parsed.origin === window.location.origin) {
+          fetch(parsed.href, { cache: "no-store" }).then(async (response) => {
+            if (response.ok) return;
+            const body = (await response.text()).slice(0, 1600);
+            send({
+              kind: "resource-response",
+              message: "Preview resource returned HTTP " + response.status + " " + response.statusText,
+              filename: resourceLabel,
+              stack: body,
+            });
+          }).catch((error) => {
+            send({
+              kind: "resource-probe-failed",
+              message: error && error.message ? String(error.message) : String(error),
+              filename: resourceLabel,
+            });
+          });
+        }
+      } catch {
+        /* noop */
+      }
+    }
   }, true);
   window.addEventListener("unhandledrejection", (event) => {
     const reason = event.reason;

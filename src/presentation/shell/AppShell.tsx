@@ -141,7 +141,11 @@ export function AppShell() {
     setTab("build");
     addAppLog({ level: "info", source: "Chat → Build", message: "Ide dikirim ke Build Agent." });
     try {
-      await runtime.session.switchConversation(buildId);
+      const switched = await runtime.session.switchConversation(buildId);
+      if (!switched.ok) {
+        addAppLog({ level: "error", source: "Chat → Build", message: switched.error.message });
+        return;
+      }
       const run = services.agent.isRunning(buildId)
         ? services.agent.interruptAndRun.bind(services.agent)
         : services.agent.run.bind(services.agent);

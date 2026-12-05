@@ -24,8 +24,8 @@ class ScriptedModel implements LanguageModelPort {
 }
 
 describe("AgentRunController", () => {
-  it("uses a five-minute timeout for each individual action", () => {
-    expect(ACTION_TIMEOUT_MS).toBe(300_000);
+  it("uses a three-minute timeout for each individual action", () => {
+    expect(ACTION_TIMEOUT_MS).toBe(180_000);
   });
   it("honors cancellation while the run is waiting to start", async () => {
     const model = new ScriptedModel([]);
@@ -413,7 +413,7 @@ describe("AgentRunController", () => {
     });
   });
 
-  it("fails a model turn at five minutes even when the provider ignores abort", async () => {
+  it("fails a model turn at three minutes even when the provider ignores abort", async () => {
     vi.useFakeTimers();
     try {
       let markStarted!: () => void;
@@ -444,7 +444,7 @@ describe("AgentRunController", () => {
     }
   });
 
-  it("fails a tool action at five minutes even when the tool ignores abort", async () => {
+  it("fails a tool action at three minutes even when the tool ignores abort", async () => {
     vi.useFakeTimers();
     try {
       const ids = new SequentialIdGenerator();

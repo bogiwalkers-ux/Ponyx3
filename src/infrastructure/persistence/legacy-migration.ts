@@ -257,13 +257,14 @@ function migrateSettings(state: UnknownRecord): AppSettings {
   const webSearch = recordOrEmpty(state.webSearch);
   const assetSearch = recordOrEmpty(state.assetSearch);
   const system = recordOrEmpty(state.system);
-  const legacyUrl = optionalString(ai.apiUrl)?.replace(/\/chat\/completions$/, "");
+  const legacyUrl = optionalString(ai.apiUrl)?.replace(/\\/chat\\/completions$/, "");
+  const apiType = enumOr(ai.apiType, ["openai-compatible", "openai", "anthropic", "google"], DEFAULT_SETTINGS.ai.apiType);
   return {
     ai: {
-      apiType: enumOr(ai.apiType, ["openai-compatible", "openai", "anthropic", "google"], "openai-compatible"),
+      apiType,
       apiKey: optionalString(ai.apiKey) ?? "",
-      apiBaseUrl: (optionalString(ai.apiBaseUrl) ?? legacyUrl ?? "").replace(/\/+$/, ""),
-      model: optionalString(ai.model) ?? "",
+      apiBaseUrl: (optionalString(ai.apiBaseUrl) ?? legacyUrl ?? (apiType === "google" ? DEFAULT_SETTINGS.ai.apiBaseUrl : "")).replace(/\\/+$/, ""),
+      model: optionalString(ai.model) ?? (apiType === "google" ? DEFAULT_SETTINGS.ai.model : ""),
     },
     webSearch: {
       engine: enumOr(

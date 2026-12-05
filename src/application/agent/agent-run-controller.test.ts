@@ -28,6 +28,60 @@ describe("AgentRunController", () => {
     expect(BUILD_TIMEOUT_MS).toBe(300_000);
     expect(ACTION_TIMEOUT_MS).toBe(BUILD_TIMEOUT_MS);
   });
+  it("does not reset the five-minute deadline between tool and model turns", async () => {
+    vi.useFakeTimers();
+    try {
+      const ids = new SequentialIdGenerator();
+      let turns = 0;
+      let markSecondTurn!: () => void;
+      const secondTurn = new Promise<void>((resolve) => { markSecondTurn = resolve; });
+      let modelSignal: AbortSignal | undefined;
+      const model: LanguageModelPort = {
+        async *stream(request) {
+          turns += 1;
+          if (turns === 1) {
+            yield {
+              type: "tool-call",
+              callId: ids.next("tool-call"),
+              toolName: "slow",
+              input: {},
+            };
+            yield { type: "finish", reason: "tool-calls" };
+            return;
+          }
+          modelSignal = request.signal;
+          markSecondTurn();
+          await new Promise<void>(() => {});
+          yield { type: "finish", reason: "stop" };
+        },
+      };
+      const slowTool: AgentTool = {
+        definition: { name: "slow", description: "Takes four minutes", inputSchema: {} },
+        execute: vi.fn(() => new Promise<ToolExecutionResult>((resolve) => {
+          setTimeout(() => resolve({ ok: true, value: "done" }), 240_000);
+        })),
+      };
+      const controller = new AgentRunController(
+        model, new ToolRegistry([slowTool]), ids, new FixedClock(100),
+      );
+
+      const run = controller.run([]);
+      await vi.advanceTimersByTimeAsync(240_000);
+      await secondTurn;
+      await vi.advanceTimersByTimeAsync(60_000);
+      const result = await run;
+
+      expect(turns).toBe(2);
+      expect(result.state).toMatchObject({
+        status: "failed",
+        error: { code: "build-timeout" },
+      });
+      expect(modelSignal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("honors cancellation while the run is waiting to start", async () => {
     const model = new ScriptedModel([]);
     const controller = new AgentRunController(model, new ToolRegistry(), new SequentialIdGenerator(), new FixedClock(100));

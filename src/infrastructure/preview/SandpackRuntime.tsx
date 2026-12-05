@@ -169,6 +169,7 @@ export function SandpackRuntime({
     selectMode: currentDocument && selectMode,
     sources: instrumented.sources,
     onReady: handleDocumentReady,
+    onInfrastructureFault: handleInfrastructureFault,
     onElementSelected: currentDocument ? onElementSelected : undefined,
     onElementPrompt: currentDocument ? onElementPrompt : undefined,
   });

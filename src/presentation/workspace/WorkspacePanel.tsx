@@ -42,6 +42,40 @@ type FileTreeNode = {
   readonly children: readonly FileTreeNode[];
 };
 
+function DeviceViewport({ device, children }: { readonly device: Device; readonly children: ReactNode }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [hostSize, setHostSize] = useState({ width: 0, height: 0 });
+  const virtualWidth = device === "desktop" ? 1280 : device === "tablet" ? 768 : 390;
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      setHostSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  const scale = hostSize.width > 0 && hostSize.height > 0
+    ? Math.min(1, hostSize.width / virtualWidth)
+    : 1;
+  const stageStyle: CSSProperties = {
+    width: virtualWidth,
+    height: hostSize.height > 0 ? hostSize.height / scale : "100%",
+    transform: `scale(${scale})`,
+  };
+
+  return (
+    <div ref={hostRef} className="ob-device-viewport" data-device={device}>
+      <div className="ob-device-stage" style={stageStyle}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function WorkspacePanel({
   active,
   conversation,
@@ -295,7 +329,7 @@ export function WorkspacePanel({
   );
   const renderPreview = (surface: ReactNode, consoleSurface?: ReactNode) => (
     <div className={showConsole ? "ob-preview-runtime is-console-open" : "ob-preview-runtime"}>
-      <div className="ob-preview-main">{surface}</div>
+      <div className="ob-preview-main"><DeviceViewport device={device}>{surface}</DeviceViewport></div>
       <div className={showConsole ? "ob-preview-console is-open" : "ob-preview-console"} aria-hidden={!showConsole}>
         {previewError ? <pre className="ob-preview-console-error">{previewError}</pre> : null}
         {consoleEntries.map((entry) => (

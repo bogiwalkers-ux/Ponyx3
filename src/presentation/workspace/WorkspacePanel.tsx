@@ -7,7 +7,7 @@ import {
 import { hasBrowserPreviewEntry } from "@/domain/project";
 import { binaryAssetDataUrl, isBinaryAsset } from "@/infrastructure/project/read-project-archive";
 import type { PersistedConversation } from "@/infrastructure/persistence";
-import type { PreviewElementPromptRequest, PreviewElementSelection, PreviewRevisionState } from "@/application/preview";
+import { PreviewCoordinator, type PreviewElementPromptRequest, type PreviewElementSelection, type PreviewRevisionState } from "@/application/preview";
 import {
   enrichPreviewFilesForTemplate,
   findPackageJsonError,
@@ -82,7 +82,9 @@ export function WorkspacePanel({
   const [createName, setCreateName] = useState("");
   const [previewState, setPreviewState] = useState<PreviewRevisionState | null>(null);
   const [unsupportedLocalProject, setUnsupportedLocalProject] = useState<string | null>(null);
-  const preview = services?.preview;
+  // Preview is a local project capability; keep its coordinator available even when AI services are not configured.
+  const fallbackPreview = useMemo(() => new PreviewCoordinator(), []);
+  const preview = services?.preview ?? fallbackPreview;
   const conversationId = conversation.conversation.id;
   const agent = services?.agent;
   const subscribeToAgentActivity = useCallback(
@@ -249,11 +251,7 @@ export function WorkspacePanel({
     preview.markFailed({ conversationId, revision }, packageError);
   }, [active, conversationId, packageError, preview, revision]);
 
-  // File editing is a local project operation and must remain available even when no AI provider is configured.
-  // Preview still needs the preview coordinator supplied by the configured application services.
-  if ((!services || !preview) && mode !== "code") {
-    return <div className="ob-center">{t.workspace.configureProvider}</div>;
-  }
+  // Project preview and file editing are local operations; neither should require AI credentials.
   const fileTree = (
     <FileTree
       files={conversation.project.files}

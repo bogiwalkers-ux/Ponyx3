@@ -516,7 +516,7 @@ describe("AgentRunController", () => {
     });
   });
 
-  it("stops Build at five minutes when the provider ignores abort even when the provider ignores abort", async () => {
+  it("stops a model request after five minutes when the provider ignores abort", async () => {
     vi.useFakeTimers();
     try {
       let markStarted!: () => void;
@@ -539,7 +539,7 @@ describe("AgentRunController", () => {
       const result = await run;
       expect(result.state).toMatchObject({
         status: "failed",
-        error: { code: "build-timeout" },
+        error: { code: "action-timeout" },
       });
       expect(modelSignal?.aborted).toBe(true);
     } finally {
@@ -547,7 +547,7 @@ describe("AgentRunController", () => {
     }
   });
 
-  it("stops Build at five minutes when a tool ignores abort even when the tool ignores abort", async () => {
+  it("stops a tool action after five minutes when the tool ignores abort", async () => {
     vi.useFakeTimers();
     try {
       const ids = new SequentialIdGenerator();
@@ -576,7 +576,7 @@ describe("AgentRunController", () => {
       expect(stuckTool.execute).toHaveBeenCalledOnce();
       expect(result.state).toMatchObject({
         status: "failed",
-        error: { code: "build-timeout" },
+        error: { code: "action-timeout" },
       });
       expect(toolSignal?.aborted).toBe(true);
     } finally {

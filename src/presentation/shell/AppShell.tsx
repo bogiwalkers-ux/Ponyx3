@@ -19,6 +19,7 @@ type MainTab = "build" | "chat" | "tools" | "preview" | "logs";
 export function AppShell() {
   const { database, runtime, services } = useApplication();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia("(max-width: 900px)").matches);
   const [selectedElements, setSelectedElements] = useState<Readonly<Record<ConversationId, PreviewElementSelection | null>>>({});
   const [elementPromptRequest, setElementPromptRequest] = useState<PreviewElementPromptRequest | null>(null);
@@ -134,6 +135,30 @@ export function AppShell() {
 
   const chatConversation = chatId ? database.conversations[chatId] : null;
   const buildConversation = buildId ? database.conversations[buildId] : null;
+  const resetCurrentProject = async () => {
+    if (!buildId || !window.confirm("Reset project ini? Semua file/hasil Build, log, riwayat chat, dan riwayat Build akan dihapus. Tindakan ini tidak bisa dibatalkan.")) return;
+    setProjectMenuOpen(false);
+    const buildReset = await runtime.session.resetConversation(buildId);
+    if (!buildReset.ok) {
+      window.alert(`Reset project gagal: ${buildReset.error.message}`);
+      return;
+    }
+    if (chatId && database.conversations[chatId]) {
+      const chatReset = await runtime.session.resetConversation(chatId);
+      if (!chatReset.ok) {
+        window.alert(`Project sudah di-reset, tetapi riwayat Chat gagal dihapus: ${chatReset.error.message}`);
+        return;
+      }
+    }
+    setAppLogs([]);
+    window.localStorage.removeItem("ponyx3.logs.v1");
+    setSelectedElements((current) => ({ ...current, [buildId]: null }));
+    setElementPromptRequest(null);
+    setOpenRuntimeConsole(false);
+    setToolsEditorOpen(false);
+    setTab("build");
+  };
+
 
   const sendIdeaToBuild = async (idea: string) => {
     if (!idea.trim()) return;
@@ -191,6 +216,15 @@ export function AppShell() {
           </div>
           <div className="ponyx3-top-actions">
             <button type="button" className="ob-icon-button" onClick={() => setSettingsOpen(true)} aria-label="Settings"><Icon name="settings" size={17} /></button>
+            <details className="ponyx3-project-actions" open={projectMenuOpen} onToggle={(event) => setProjectMenuOpen(event.currentTarget.open)}>
+              <summary className="ob-icon-button" aria-label="Project actions" title="Project actions"><Icon name="more" size={18} /></summary>
+              <div className="ponyx3-project-actions-menu">
+                <button type="button" className="is-danger" disabled={!buildConversation || !bootstrapped} onClick={() => void resetCurrentProject()}>
+                  <Icon name="refresh" size={16} />
+                  <span>Reset Project</span>
+                </button>
+              </div>
+            </details>
           </div>
         </header>
         <section className={`ponyx3-panel ponyx3-chat-panel ${tab === "build" ? "is-visible" : "is-hidden"}`}>

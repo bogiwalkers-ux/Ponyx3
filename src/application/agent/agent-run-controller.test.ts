@@ -8,7 +8,7 @@ import type {
   ModelRequest,
   ModelStreamEvent,
 } from "../ports/language-model";
-import { ACTION_TIMEOUT_MS, AgentRunController } from "./agent-run-controller";
+import { ACTION_TIMEOUT_MS, BUILD_TIMEOUT_MS, AgentRunController } from "./agent-run-controller";
 
 class ScriptedModel implements LanguageModelPort {
   readonly requests: ModelRequest[] = [];
@@ -24,8 +24,9 @@ class ScriptedModel implements LanguageModelPort {
 }
 
 describe("AgentRunController", () => {
-  it("uses a three-minute timeout for each individual action", () => {
-    expect(ACTION_TIMEOUT_MS).toBe(180_000);
+  it("enforces a five-minute hard deadline for the entire Build run", () => {
+    expect(BUILD_TIMEOUT_MS).toBe(300_000);
+    expect(ACTION_TIMEOUT_MS).toBe(BUILD_TIMEOUT_MS);
   });
   it("honors cancellation while the run is waiting to start", async () => {
     const model = new ScriptedModel([]);
@@ -413,7 +414,7 @@ describe("AgentRunController", () => {
     });
   });
 
-  it("fails a model turn at three minutes even when the provider ignores abort", async () => {
+  it("stops Build at five minutes when the provider ignores abort even when the provider ignores abort", async () => {
     vi.useFakeTimers();
     try {
       let markStarted!: () => void;
@@ -436,7 +437,7 @@ describe("AgentRunController", () => {
       const result = await run;
       expect(result.state).toMatchObject({
         status: "failed",
-        error: { code: "action-timeout" },
+        error: { code: "build-timeout" },
       });
       expect(modelSignal?.aborted).toBe(true);
     } finally {
@@ -444,7 +445,7 @@ describe("AgentRunController", () => {
     }
   });
 
-  it("fails a tool action at three minutes even when the tool ignores abort", async () => {
+  it("stops Build at five minutes when a tool ignores abort even when the tool ignores abort", async () => {
     vi.useFakeTimers();
     try {
       const ids = new SequentialIdGenerator();

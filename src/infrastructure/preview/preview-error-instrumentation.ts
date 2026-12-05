@@ -100,11 +100,29 @@ export function buildPreviewErrorCaptureScript(
     }
   };
   window.addEventListener("error", (event) => {
-    if (event.target !== window && event.target?.tagName !== "SCRIPT") return;
+    const target = event.target;
+    const isResourceError = target !== window && target && (target.tagName === "SCRIPT" || target.tagName === "LINK");
+    if (target !== window && !isResourceError) return;
+    const resourceUrl = isResourceError
+      ? (target.currentSrc || target.src || target.href || "")
+      : "";
+    let resourceLabel = "";
+    if (resourceUrl) {
+      try {
+        const parsed = new URL(resourceUrl, document.baseURI);
+        resourceLabel = parsed.origin + parsed.pathname;
+      } catch {
+        resourceLabel = String(resourceUrl).split(/[?#]/, 1)[0];
+      }
+    }
+    const resourceTag = isResourceError ? String(target.tagName).toLowerCase() : "";
+    const fallbackMessage = isResourceError
+      ? "Could not load preview resource" + (resourceTag ? " (" + resourceTag + ")" : "") + (resourceLabel ? ": " + resourceLabel : "")
+      : "Preview runtime error";
     send({
       kind: "error",
-      message: event.message || (event.error && event.error.message) || "Could not load a preview script",
-      filename: event.filename,
+      message: event.message || (event.error && event.error.message) || fallbackMessage,
+      filename: event.filename || resourceLabel,
       lineno: event.lineno,
       colno: event.colno,
       stack: event.error && event.error.stack ? String(event.error.stack) : "",

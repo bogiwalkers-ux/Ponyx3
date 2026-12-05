@@ -102,6 +102,11 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                 <Field label={t.settings.apiKey}>
                   <input type="password" autoComplete="off" value={settings.ai.apiKey} onChange={(event) => setSettings({ ...settings, ai: { ...settings.ai, apiKey: event.target.value } })} />
                 </Field>
+                <p className="ob-help" role="status">
+                  {settings.ai.apiKey.trim()
+                    ? "API key terisi di pengaturan PONYX3."
+                    : "API key belum diisi. Masukkan di sini, bukan di Replit atau GitHub."}
+                </p>
                 <Field label={t.settings.model}>
                   <input value={settings.ai.model} onChange={(event) => setSettings({ ...settings, ai: { ...settings.ai, model: event.target.value } })} placeholder={settings.ai.apiType === "google" ? "gemini-3.5-flash-lite" : "Masukkan ID model OpenRouter"} />
                 </Field>

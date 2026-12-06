@@ -24,6 +24,10 @@ class ScriptedModel implements LanguageModelPort {
 }
 
 describe("AgentRunController", () => {
+  it("uses a five-minute deadline for each individual action", () => {
+    expect(ACTION_TIMEOUT_MS).toBe(5 * 60 * 1000);
+  });
+
   it("gives every tool action its own five-minute deadline", async () => {
     vi.useFakeTimers();
     try {

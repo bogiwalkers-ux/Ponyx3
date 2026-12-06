@@ -150,6 +150,7 @@ export function AppShell() {
       return;
     }
     preview.clearConversation(projectId);
+    if (chatId && chatId !== projectId) preview.clearConversation(chatId);
     setAppLogs([]);
     window.localStorage.removeItem("ponyx3.logs.v1");
     setSelectedElements((current) => ({ ...current, [projectId]: null }));

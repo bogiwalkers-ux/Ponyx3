@@ -309,6 +309,41 @@ describe("ApplicationSession", () => {
     ).toMatchObject({ ok: false, error: { code: "memory-error" } });
   });
 
+  it("notifies the UI when a stale tab write is rejected", async () => {
+    const storage = new InMemoryKeyValueStorage();
+    const firstRepository = new AppDatabaseRepository(storage);
+    const secondRepository = new AppDatabaseRepository(storage);
+    expect(await firstRepository.load()).toMatchObject({ ok: true, value: null });
+    expect(await secondRepository.load()).toMatchObject({ ok: true, value: null });
+
+    const firstTab = new ApplicationSession(
+      createEmptyDatabase(1),
+      firstRepository,
+      new SequentialIdGenerator(),
+      new FixedClock(100),
+    );
+    const secondTab = new ApplicationSession(
+      createEmptyDatabase(1),
+      secondRepository,
+      new SequentialIdGenerator(),
+      new FixedClock(200),
+    );
+    const conflicts: string[] = [];
+    secondTab.subscribePersistenceConflicts((message) => conflicts.push(message));
+
+    expect((await firstTab.createConversation({ title: "Latest tab" })).ok).toBe(true);
+    const staleWrite = await secondTab.createConversation({ title: "Stale tab" });
+
+    expect(staleWrite).toMatchObject({
+      ok: false,
+      error: { code: "persistence-error", message: expect.stringContaining("another tab") },
+    });
+    expect(conflicts).toEqual([
+      expect.stringContaining("Database changed in another tab"),
+    ]);
+    expect(Object.values(secondTab.snapshot().conversations)).toHaveLength(0);
+  });
+
   it("rejects unknown conversation ids without persisting", async () => {
     const session = new ApplicationSession(
       createEmptyDatabase(1),

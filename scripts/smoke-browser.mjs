@@ -628,6 +628,9 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 const drawerToggle = document.querySelector('.ponyx3-top-left button[aria-label="Toggle projects"]');
                 if (!(drawerToggle instanceof HTMLButtonElement)) throw new Error("Project drawer toggle is missing");
                 if (drawerToggle.getAttribute("aria-expanded") !== "true") drawerToggle.click();
+                const importedProjectRow = Array.from(document.querySelectorAll(".ob-session"))
+                  .find((item) => item.textContent?.includes("pony-smoke"));
+                if (!importedProjectRow) throw new Error("Imported project is missing from the drawer before reset");
                 let projectMenu = null;
                 for (let attempt = 0; attempt < 30; attempt += 1) {
                   projectMenu = importedProjectRow.querySelector(".ob-session-menu summary");
@@ -635,9 +638,6 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                   await new Promise((resolve) => setTimeout(resolve, 100));
                 }
                 if (!(projectMenu instanceof HTMLElement)) throw new Error("Project actions menu is missing after opening the drawer");
-                const importedProjectRow = Array.from(document.querySelectorAll(".ob-session"))
-                  .find((item) => item.textContent?.includes("pony-smoke"));
-                if (!importedProjectRow) throw new Error("Imported project is missing from the drawer before reset");
                 projectMenu.click();
                 const resetButton = Array.from(document.querySelectorAll(".ob-popover button"))
                   .find((button) => button.textContent?.trim() === "Reset Project");

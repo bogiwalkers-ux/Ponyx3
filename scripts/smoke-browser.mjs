@@ -221,7 +221,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             }
 
             // Import a real, harmless ZIP fixture to exercise the project pipeline without an AI provider.
-            const zipBase64 = "UEsDBBQAAAAIABpyhV0clcFoiwAAAMsAAAAKAAAAaW5kZXguaHRtbG2OMQ7CMAxFrxKyowixMLhe2AEVBhjTxKhRmyaizpDbYzWMLB7+s9837HxyXDOpkeOM8JtkPUIktsqN9rMSd7rwe3/SCBx4JrxdL6/nUd1jmkg9aGUwDYBpx0PyVRQ2LKI7/NuXFIbCnBYVfKdZQo3nObhJRQLTEELeaCoCezFXMFlKmti0FrN9/QVQSwECFAMUAAAACAAacoVdHJXBaIsAAADLAAAACgAAAAAAAAAAAAAAgAEAAAAAaW5kZXguaHRtbFBLBQYAAAAAAQABADgAAACzAAAAAAA=";
+            const zipBase64 = "UEsDBBQAAAAIADVUhl0Si7LXyAAAADYBAAAKAAAAaW5kZXguaHRtbG2QMW/DIBCF/8qVvUZVlgxnlu5t1WRoR4IvNjUYBOdK/ve9mGTrguB70nufwKchOd4ywcQxGLyfZAeDkdiCm2ypxL1a+fp8VAbZcyDz8f72/XWAU0wzwZkqo24BBr/MUCj0qvIWqE5ErGAqdO1VpxvrXK1SpdvOJQ2brFm/yPLLf9VC8bIypwX80CsWqMxr8G6GSKhbZDDvaVol/JTmDXU26OO445DGpKAWd9O4Pbr6O4pEdcVnfgQ25+5nd2tcLk1MN0u9f9AfUEsDBBQAAAAIADVUhl3aZw+mgAAAAKgAAAAGAAAAYXBwLmpzdYxBCsMgEAC/suxJofgBSaEtOQR6ywuCLkVM3KJrbCn9e80DehsGZjy7ulES8yAZVzrw+p68QqEiqM3i/bh3eQ9FKFFW6NbgIp5AaRjO8AH/78D1GAi95MapxwID4NQpL04CJ2icY0ELX22hheS5mWemPVC7lEIybxypN5Ir2R9QSwMEFAAAAAgANVSGXdQOjXBCAAAAQgAAAAoAAABzdHlsZXMuY3NzS8pPqVSoVkjLzyvRTUvMzcyptFIoTswr1i1OLcpMs1aoVVDOLy0BqkjOz8kvslIoSk/SMDTSUTA20VEwNdMEKgAAUEsDBBQAAAAIADVUhl3WK3OIYAAAAGoAAAAIAAAAbG9nby5zdmcdjFEKgzAQBa+yvAO422p/JMlHrxJTDURTEnHT26uFBwPD8Ew9Zmpr2qrFsu/fkVlVO+27XGZ+ighfBeiIQd+5WQgJPe7BGR+LT4H8pV8g//ujWAygT0zJooQJ7Mx94U5QSwECFAMUAAAACAA1VIZdEouy18gAAAA2AQAACgAAAAAAAAAAAAAAgAEAAAAAaW5kZXguaHRtbFBLAQIUAxQAAAAIADVUhl3aZw+mgAAAAKgAAAAGAAAAAAAAAAAAAACAAfAAAABhcHAuanNQSwECFAMUAAAACAA1VIZd1A6NcEIAAABCAAAACgAAAAAAAAAAAAAAgAGUAQAAc3R5bGVzLmNzc1BLAQIUAxQAAAAIADVUhl3WK3OIYAAAAGoAAAAIAAAAAAAAAAAAAACAAf4BAABsb2dvLnN2Z1BLBQYAAAAABAAEANoAAACEAgAAAAA=";
             const zipBytes = Uint8Array.from(atob(zipBase64), (character) => character.charCodeAt(0));
             const zipFile = new File([zipBytes], "pony-smoke.zip", { type: "application/zip" });
             const transfer = new DataTransfer();
@@ -257,6 +257,13 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               throw new Error("Browser could not type into the CodeMirror editor");
             }
             await new Promise((resolve) => setTimeout(resolve, 1400));
+            let previewInteraction = null;
+            const onPreviewSmokeMessage = (event) => {
+              if (event.source === localPreview?.contentWindow && event.data?.source === "ponyx3-preview-smoke") {
+                previewInteraction = event.data;
+              }
+            };
+            window.addEventListener("message", onPreviewSmokeMessage);
             const previewNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
               .find((button) => button.textContent?.trim() === "Preview");
             previewNav?.click();
@@ -266,6 +273,23 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 !localPreview.getAttribute("srcdoc")?.includes("PONYX3 Smoke Test") ||
                 !localPreview.getAttribute("srcdoc")?.includes("PONYX3 persisted edit")) {
               throw new Error("Manual CodeMirror edit was not saved into the live static HTML preview");
+            }
+            const localSandbox = localPreview.getAttribute("sandbox") ?? "";
+            if (!localSandbox.includes("allow-scripts") || localSandbox.includes("allow-same-origin") || localSandbox.includes("allow-top-navigation")) {
+              throw new Error("Local Preview iframe sandbox permissions are unexpectedly broad");
+            }
+            const previewDocument = localPreview.getAttribute("srcdoc") ?? "";
+            if (!previewDocument.includes("data:text/javascript;charset=utf-8") ||
+                !previewDocument.includes("data:text/css;charset=utf-8") ||
+                !previewDocument.includes("data:image/svg+xml;charset=utf-8")) {
+              throw new Error("Local Preview did not embed its local JS, CSS, and SVG assets");
+            }
+            for (let attempt = 0; attempt < 30 && !previewInteraction; attempt += 1) {
+              await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+            window.removeEventListener("message", onPreviewSmokeMessage);
+            if (previewInteraction?.text !== "Interaction works") {
+              throw new Error("Local Preview did not execute the project script interaction");
             }
             const deviceGroup = document.querySelector(".ponyx3-workspace-panel .ob-workspace-toolbar-actions > .ob-segmented");
             if (!deviceGroup) throw new Error("Preview device-size controls are missing");

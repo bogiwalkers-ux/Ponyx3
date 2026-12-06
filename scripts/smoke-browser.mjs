@@ -484,8 +484,22 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               await new Promise((resolve) => setTimeout(resolve, 100));
             }
             window.removeEventListener("message", onSandpackSmokeMessage);
-            if (!sandpackReady) throw new Error("Sandpack React preview did not acknowledge a rendered app without an API key");
-            if (!sandpackInteraction) throw new Error("Sandpack React preview did not execute its app interaction without an API key");
+            if (!sandpackReady || !sandpackInteraction) {
+              const sandpackDiagnostics = {
+                ready: sandpackReady,
+                interaction: sandpackInteraction,
+                loading: Boolean(document.querySelector(".ob-preview-loading")),
+                errorCards: Array.from(document.querySelectorAll(".ob-preview-error-detail, .ob-preview-console-error")).map((node) => node.textContent).slice(0, 6),
+                iframeDetails: Array.from(document.querySelectorAll(".ob-sandpack-runtime-host iframe")).map((frame) => ({
+                  title: frame.getAttribute("title"),
+                  src: frame.getAttribute("src"),
+                  sandbox: frame.getAttribute("sandbox"),
+                  connected: frame.isConnected,
+                })),
+                logRows: Array.from(document.querySelectorAll(".ponyx3-log-row")).slice(0, 10).map((row) => row.textContent?.slice(0, 400)),
+              };
+              throw new Error("Sandpack React preview did not render and interact without an API key: " + JSON.stringify(sandpackDiagnostics));
+            }
 
             const buildNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
               .find((button) => button.textContent?.trim() === "Build");

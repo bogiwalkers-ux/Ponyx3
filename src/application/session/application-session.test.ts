@@ -232,6 +232,35 @@ describe("ApplicationSession", () => {
     expect(session.snapshot().snapshots[second.value]).toBeUndefined();
   });
 
+  it("keeps pin and archive states mutually exclusive", async () => {
+    const session = new ApplicationSession(
+      createEmptyDatabase(1),
+      new AppDatabaseRepository(new InMemoryKeyValueStorage()),
+      new SequentialIdGenerator(),
+      new FixedClock(150),
+    );
+    const created = await session.createConversation({ title: "Project" });
+    if (!created.ok) throw new Error("create failed");
+
+    await session.updateConversation(created.value, { pinned: true });
+    expect(session.snapshot().conversations[created.value].conversation).toMatchObject({
+      pinned: true,
+      archived: false,
+    });
+
+    await session.updateConversation(created.value, { archived: true });
+    expect(session.snapshot().conversations[created.value].conversation).toMatchObject({
+      pinned: false,
+      archived: true,
+    });
+
+    await session.updateConversation(created.value, { pinned: true });
+    expect(session.snapshot().conversations[created.value].conversation).toMatchObject({
+      pinned: true,
+      archived: false,
+    });
+  });
+
   it("duplicates an archived project into an independent active project", async () => {
     const session = new ApplicationSession(
       createEmptyDatabase(1),

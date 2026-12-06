@@ -962,7 +962,6 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 if (seededPaths.some(unsafeSourcePath)) {
                   throw new Error("Virtual Self source snapshot exposed a credential-like path");
                 }
-                }
                 const restoreSeedCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
                   .find((button) => button.textContent?.includes("Restore Virtual Self Seed"));
                 if (!(restoreSeedCard instanceof HTMLButtonElement) || restoreSeedCard.disabled) {

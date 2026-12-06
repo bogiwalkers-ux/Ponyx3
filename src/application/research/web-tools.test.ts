@@ -5,6 +5,17 @@ import type { WebResearchPort } from "@/application/ports/research";
 import { createWebResearchTools } from "./web-tools";
 
 describe("web research tools", () => {
+  it("exposes no external web tools when web search is disabled", () => {
+    const port: WebResearchPort = {
+      search: vi.fn(),
+      read: vi.fn(),
+    };
+    const tools = createWebResearchTools(port, () => DEFAULT_SETTINGS);
+    expect(tools).toEqual([]);
+    expect(port.search).not.toHaveBeenCalled();
+    expect(port.read).not.toHaveBeenCalled();
+  });
+
   it("exposes Jina reader but not duplicate search for provider builtin mode", () => {
     const port: WebResearchPort = {
       search: vi.fn(),

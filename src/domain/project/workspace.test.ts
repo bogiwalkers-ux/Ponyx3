@@ -22,6 +22,50 @@ describe("ProjectWorkspace", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it("rejects writing beneath a path that is already a file", () => {
+    const workspace = new ProjectWorkspace();
+    workspace.apply([{ type: "write-file", path: "src", content: "file" }]);
+
+    const result = workspace.apply([
+      { type: "write-file", path: "src/App.tsx", content: "app" },
+    ]);
+
+    expect(result).toMatchObject({ ok: false, error: { code: "already-exists" } });
+    expect(workspace.read("src")).toEqual({ ok: true, value: "file" });
+    expect(workspace.read("src/App.tsx").ok).toBe(false);
+    expect(workspace.revision).toBe(1);
+  });
+
+  it("rejects creating a directory beneath a path that is already a file", () => {
+    const workspace = new ProjectWorkspace();
+    workspace.apply([{ type: "write-file", path: "assets", content: "file" }]);
+
+    const result = workspace.apply([
+      { type: "create-directory", path: "assets/images" },
+    ]);
+
+    expect(result).toMatchObject({ ok: false, error: { code: "already-exists" } });
+    expect(workspace.snapshot().directories.has("assets/images" as never)).toBe(false);
+    expect(workspace.revision).toBe(1);
+  });
+
+  it("rejects moving a file beneath a path that is already a file", () => {
+    const workspace = new ProjectWorkspace();
+    workspace.apply([
+      { type: "write-file", path: "README.md", content: "readme" },
+      { type: "write-file", path: "assets", content: "file" },
+    ]);
+
+    const result = workspace.apply([
+      { type: "move", source: "README.md", destination: "assets/README.md" },
+    ]);
+
+    expect(result).toMatchObject({ ok: false, error: { code: "already-exists" } });
+    expect(workspace.read("README.md")).toEqual({ ok: true, value: "readme" });
+    expect(workspace.read("assets")).toEqual({ ok: true, value: "file" });
+    expect(workspace.revision).toBe(1);
+  });
+
   it("rolls back the complete operation batch when a patch fails", () => {
     const workspace = new ProjectWorkspace();
     workspace.apply([{ type: "write-file", path: "src/App.tsx", content: "old" }]);

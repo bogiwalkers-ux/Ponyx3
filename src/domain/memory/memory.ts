@@ -129,7 +129,7 @@ export class MemoryBook {
     return [
       "<memory>",
       "Known user preferences and long-term context:",
-      ...this.items.map((item) => `- [${item.id}] [${item.category}] ${item.content}`),
+      ...this.items.map((item) => `- [${item.id}] [${item.category}] ${escapePromptData(item.content)}`),
       "</memory>",
     ].join("\n");
   }
@@ -152,4 +152,9 @@ export class MemoryBook {
   ): Result<never, MemoryError> {
     return err({ code, operationIndex, message });
   }
+}
+
+
+function escapePromptData(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }

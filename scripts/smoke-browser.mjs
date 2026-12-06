@@ -257,6 +257,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               throw new Error("Browser could not type into the CodeMirror editor");
             }
             await new Promise((resolve) => setTimeout(resolve, 1400));
+            let localPreview = null;
             let previewInteraction = null;
             const onPreviewSmokeMessage = (event) => {
               if (event.source === localPreview?.contentWindow && event.data?.source === "ponyx3-preview-smoke") {
@@ -268,7 +269,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               .find((button) => button.textContent?.trim() === "Preview");
             previewNav?.click();
             await new Promise((resolve) => setTimeout(resolve, 1400));
-            let localPreview = document.querySelector(".ob-local-preview iframe");
+            localPreview = document.querySelector(".ob-local-preview iframe");
             if (!(localPreview instanceof HTMLIFrameElement) ||
                 !localPreview.getAttribute("srcdoc")?.includes("PONYX3 Smoke Test") ||
                 !localPreview.getAttribute("srcdoc")?.includes("PONYX3 persisted edit")) {

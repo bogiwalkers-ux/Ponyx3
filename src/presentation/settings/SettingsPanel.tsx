@@ -77,6 +77,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                         ai: {
                           ...settings.ai,
                           apiType: nextProvider,
+                          apiKey: nextProvider === settings.ai.apiType ? settings.ai.apiKey : "",
                           apiBaseUrl: switchingToVercelGateway
                             ? "https://ai-gateway.vercel.sh/v1"
                             : switchingToOpenRouter

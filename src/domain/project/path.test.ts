@@ -21,7 +21,7 @@ describe("project paths", () => {
     "src/trailing ",
     "src/CON",
     "src/nul.txt",
-    "src/folder\\u0001name",
+    "src/folder\u0001name",
   ])("rejects non-portable filesystem path %s", (path) => {
     expect(parseProjectPath(path).ok).toBe(false);
   });

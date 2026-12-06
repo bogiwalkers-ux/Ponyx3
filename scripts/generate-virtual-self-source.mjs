@@ -9,7 +9,7 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 24 * 1024 * 1024;
 const TEXT_EXTENSIONS = new Set([
   ".cjs", ".css", ".html", ".js", ".json", ".md", ".mjs", ".rs",
-  ".svg", ".toml", ".ts", ".tsx", ".txt", ".vue", ".yaml", ".yml",
+  ".lock", ".svg", ".toml", ".ts", ".tsx", ".txt", ".vue", ".yaml", ".yml",
 ]);
 const ROOT_FILES = new Set([
   ".gitignore", "index.html", "netlify.toml", "package.json",

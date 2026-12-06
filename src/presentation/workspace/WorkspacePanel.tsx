@@ -7,7 +7,7 @@ import {
 import { hasBrowserPreviewEntry } from "@/domain/project";
 import { binaryAssetDataUrl, isBinaryAsset } from "@/infrastructure/project/read-project-archive";
 import type { PersistedConversation } from "@/infrastructure/persistence";
-import { PreviewCoordinator, type PreviewElementPromptRequest, type PreviewElementSelection, type PreviewRevisionState } from "@/application/preview";
+import type { PreviewElementPromptRequest, PreviewElementSelection, PreviewRevisionState } from "@/application/preview";
 import {
   enrichPreviewFilesForTemplate,
   findPackageJsonError,

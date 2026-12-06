@@ -82,7 +82,7 @@ export class AgentRunController {
         this.change(transitionAgentRun(this.state, { type: "stream-started" }), observer);
 
         const assistantContent: AssistantContent[] = [];
-        const finishReason: { value: "stop" | "tool-calls" | "length" | null } = { value: null };
+        const finishReason: { value: "stop" | "tool-calls" | "length" | "error" | null } = { value: null };
         await withActionDeadline(this.abortController.signal, async (signal) => {
           for await (const event of this.model.stream({
             systemPrompt: options.systemPrompt,
@@ -112,6 +112,19 @@ export class AgentRunController {
 
         if (finishReason.value === null) {
           throw new Error("The AI provider ended the response without a finish event.");
+        }
+        if (finishReason.value === "error") {
+          if (assistantContent.length > 0) {
+            const partialAssistant: AssistantMessage = {
+              id: this.ids.next("message"),
+              role: "assistant",
+              createdAt: this.clock.now(),
+              content: assistantContent,
+            };
+            messages.push(partialAssistant);
+            observer.onMessage?.(partialAssistant);
+          }
+          throw new Error("The AI provider stopped the response before completion.");
         }
         if (finishReason.value === "length") {
           // Keep any partial answer visible and persisted, but never label a

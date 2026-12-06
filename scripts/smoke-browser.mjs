@@ -326,7 +326,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               throw new Error("Build composer must keep only the ZIP import and prompt controls");
             }
             let buildImportWasTriggered = false;
-            buildZipInput.click = () => { buildImportWasTriggered = true; };
+            buildZipInput.addEventListener("click", () => { buildImportWasTriggered = true; }, { once: true });
             buildAttach.click();
             if (!buildImportWasTriggered) {
               throw new Error("Build ZIP import button is not connected to its file input");

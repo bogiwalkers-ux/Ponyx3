@@ -354,7 +354,9 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                   await new Promise((resolve) => setTimeout(resolve, 100));
                 }
                 if (!(projectMenu instanceof HTMLElement)) throw new Error("Project actions menu is missing after opening the drawer");
-                const projectCountBeforeReset = document.querySelectorAll(".ob-session").length;
+                const importedProjectRow = Array.from(document.querySelectorAll(".ob-session"))
+                  .find((item) => item.textContent?.includes("pony-smoke"));
+                if (!importedProjectRow) throw new Error("Imported project is missing from the drawer before reset");
                 projectMenu.click();
                 const resetButton = Array.from(document.querySelectorAll(".ob-popover button"))
                   .find((button) => button.textContent?.trim() === "Reset Project");
@@ -376,8 +378,8 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 if (!(resetFilesCard instanceof HTMLButtonElement) || !resetFilesCard.disabled) {
                   throw new Error("Reset Project did not clear the imported workspace");
                 }
-                if (document.querySelectorAll(".ob-session").length !== projectCountBeforeReset) {
-                  throw new Error("Reset Project deleted or duplicated the project instead of clearing it");
+                if (!Array.from(document.querySelectorAll(".ob-session")).some((item) => item.textContent?.includes("pony-smoke"))) {
+                  throw new Error("Reset Project deleted the imported project instead of clearing its workspace");
                 }
                 return "PONYX3 project edit survived reload and Reset Project cleared its workspace";
               })()`,

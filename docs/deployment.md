@@ -38,6 +38,10 @@ Direct browser calls to Gemini, OpenAI, Anthropic, and compatible providers depe
 
 For a public multi-user service, implement a server-side credential and authorization design rather than treating browser storage as shared secret storage.
 
+## Native mobile builds
+
+The responsive web app is covered by the browser smoke test at mobile and desktop viewport sizes. Native Tauri Android and iOS projects are not currently generated in `src-tauri/gen`, and this repository does not have Android/iOS build workflows. The `tauri:android:build` and `tauri:ios:build` package scripts alone do not mean those native apps are ready to build or distribute. Run and validate `tauri android init` / `tauri ios init` on a configured development machine before treating native mobile packaging as supported.
+
 ## Desktop releases
 
 The repository has a Tauri release workflow for macOS (Apple Silicon and Intel), Linux, and Windows. Some platforms require signing secrets. See [configuration.md](./configuration.md).

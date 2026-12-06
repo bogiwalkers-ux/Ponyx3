@@ -40,7 +40,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
       const result = await runtime.session.applyMemoryOperations([{ type: "delete", id }]);
       if (!result.ok) setMemoryError(result.error.message);
     } catch {
-      setMemoryError("Memori gagal dihapus. Coba lagi.");
+      setMemoryError(t.settings.memoryDeleteFailed);
     }
   }
 

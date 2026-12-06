@@ -358,8 +358,8 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             await new Promise((resolve) => setTimeout(resolve, 180));
             const createInput = toolsEditor.querySelector(".ob-file-tree-row.is-creating input");
             if (!(createInput instanceof HTMLInputElement)) throw new Error("New-file name input did not open");
-            const setInputValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-            setInputValue?.call(createInput, "pony-tools-created.txt");
+            const setToolInputValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+            setToolInputValue?.call(createInput, "pony-tools-created.txt");
             createInput.dispatchEvent(new Event("input", { bubbles: true }));
             const confirmCreate = toolsEditor.querySelector(".ob-file-tree-row.is-creating .ob-file-tree-row-actions button:first-child");
             if (!(confirmCreate instanceof HTMLButtonElement)) throw new Error("New-file confirmation action is missing");

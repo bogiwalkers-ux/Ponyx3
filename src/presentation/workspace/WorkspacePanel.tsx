@@ -84,12 +84,14 @@ export function WorkspacePanel({
   initialMode = "preview",
   toolsOnly = false,
   initialShowConsole = false,
+  onConsoleVisibilityChange,
 }: {
   readonly active: boolean;
   readonly conversation: PersistedConversation;
   readonly initialMode?: "preview" | "code";
   readonly toolsOnly?: boolean;
   readonly initialShowConsole?: boolean;
+  readonly onConsoleVisibilityChange?: (visible: boolean) => void;
   readonly onElementSelected?: (selection: PreviewElementSelection) => void;
   readonly onElementPrompt?: (request: PreviewElementPromptRequest) => void;
 }) {
@@ -108,7 +110,7 @@ export function WorkspacePanel({
   }, [initialMode]);
   const [device, setDevice] = useState<Device>("desktop");
   const [showConsole, setShowConsole] = useState(initialShowConsole);
-  useEffect(() => { if (initialShowConsole) setShowConsole(true); }, [initialShowConsole]);
+  useEffect(() => { setShowConsole(initialShowConsole); }, [initialShowConsole]);
   const [selectMode, setSelectMode] = useState(false);
   const [activeFile, setActiveFile] = useState(firstFile(conversation));
   const [expandedFolders, setExpandedFolders] = useState<ReadonlySet<string>>(() => new Set(["src"]));
@@ -406,7 +408,7 @@ export function WorkspacePanel({
                 <button className="is-icon" onClick={retryPreview} aria-label={t.workspace.retry} title={t.workspace.retry}>
                   <Icon name="refresh" size={15} />
                 </button>
-                <button className={showConsole ? "is-icon is-active" : "is-icon"} onClick={() => setShowConsole((value) => !value)} aria-label={showConsole ? t.workspace.hideConsole : t.workspace.showConsole} title={showConsole ? t.workspace.hideConsole : t.workspace.showConsole}>
+                <button className={showConsole ? "is-icon is-active" : "is-icon"} onClick={() => setShowConsole((value) => { const next = !value; onConsoleVisibilityChange?.(next); return next; })} aria-label={showConsole ? t.workspace.hideConsole : t.workspace.showConsole} title={showConsole ? t.workspace.hideConsole : t.workspace.showConsole}>
                   <Icon name="terminal" size={15} />
                 </button>
               </>

@@ -34,7 +34,7 @@ describe("AI SDK message mapper", () => {
         { type: "reasoning", text: "Check the rendered page" },
         { type: "tool-call", toolCallId: realCallId },
       ] });
-      expect(mapped[1]).toMatchObject({ content: expect.stringContaining('"status":"ready"') });
+      expect(mapped[2]).toMatchObject({ content: expect.stringContaining('"status":"ready"') });
     },
   );
 

@@ -46,6 +46,7 @@ export type WorkspaceErrorCode =
   | "already-exists"
   | "not-a-file"
   | "empty-patches"
+  | "empty-search"
   | "patch-not-found"
   | "recursive-move";
 

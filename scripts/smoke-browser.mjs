@@ -271,10 +271,13 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!deviceGroup) throw new Error("Preview device-size controls are missing");
             const deviceButtons = Array.from(deviceGroup.querySelectorAll("button"));
             deviceButtons[2].click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
             if (!document.querySelector(".ob-preview-frame.ob-device-mobile")) throw new Error("Preview did not switch to mobile size");
             deviceButtons[1].click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
             if (!document.querySelector(".ob-preview-frame.ob-device-tablet")) throw new Error("Preview did not switch to tablet size");
             deviceButtons[0].click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
             if (!document.querySelector(".ob-preview-frame.ob-device-desktop")) throw new Error("Preview did not switch back to desktop size");
 
             toolsNav.click();

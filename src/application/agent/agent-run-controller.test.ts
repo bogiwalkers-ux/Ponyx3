@@ -248,6 +248,34 @@ describe("AgentRunController", () => {
     expect(persistedMessages).toHaveLength(1);
   });
 
+  it("fails and preserves partial output when the provider filters a response", async () => {
+    const model = new ScriptedModel([[
+      { type: "text-delta", delta: "Partial response" },
+      { type: "finish", reason: "error" },
+    ]]);
+    const controller = new AgentRunController(
+      model,
+      new ToolRegistry(),
+      new SequentialIdGenerator(),
+      new FixedClock(100),
+    );
+    const persisted: unknown[] = [];
+    const result = await controller.run([], { onMessage: (message) => persisted.push(message) });
+
+    expect(result.state).toMatchObject({
+      status: "failed",
+      error: {
+        code: "agent-run-failed",
+        message: "The AI provider stopped the response before completion.",
+      },
+    });
+    expect(result.messages.at(-1)).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "Partial response" }],
+    });
+    expect(persisted).toHaveLength(1);
+  });
+
   it("returns structured errors for unregistered tools", async () => {
     const ids = new SequentialIdGenerator();
     const callId = ids.next("tool-call") as ToolCallId;

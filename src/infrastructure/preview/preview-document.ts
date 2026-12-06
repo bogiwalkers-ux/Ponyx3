@@ -11,6 +11,9 @@ const PREVIEW_SELECT_SOURCE = "open-vibe-coding.preview-select";
 const PREVIEW_SELECT_COMMAND_SOURCE = "open-vibe-coding.preview-select-command";
 const PREVIEW_SELECT_CAPTURE_MARKER = "open-vibe-coding-preview-select-capture";
 const PREVIEW_READY_SOURCE = "open-vibe-coding.preview-ready";
+const PREVIEW_READY_PING_SOURCE = "open-vibe-coding.preview-ready-ping";
+const PREVIEW_READY_PING_INTERVAL_MS = 500;
+const PREVIEW_READY_PING_MAX_MS = 60_000;
 
 export interface PreviewElementPromptLabels {
   readonly dialogLabel: string;
@@ -238,6 +241,11 @@ export function instrumentPreviewDocument(
       marker: "open-vibe-coding-preview-ready",
       script: `(() => {
         const notify = () => window.parent.postMessage({ source: ${JSON.stringify(PREVIEW_READY_SOURCE)}, revision: ${revision} }, "*");
+        window.addEventListener("message", (event) => {
+          if (event.source !== window.parent) return;
+          const data = event.data;
+          if (data?.source === ${JSON.stringify(PREVIEW_READY_PING_SOURCE)} && data.revision === ${revision}) notify();
+        });
         if (document.readyState === "loading") {
           document.addEventListener("DOMContentLoaded", notify, { once: true });
         } else {
@@ -287,11 +295,25 @@ export function usePreviewFrameEvents({
   useEffect(() => {
     if (!enabled) return;
     const target = { conversationId, revision };
+    let readyAcknowledged = false;
+    const sendReadyPing = () => {
+      if (readyAcknowledged) return;
+      hostRef.current?.querySelector("iframe")?.contentWindow?.postMessage({
+        source: PREVIEW_READY_PING_SOURCE,
+        revision,
+      }, "*");
+    };
+    const readyPingInterval = window.setInterval(sendReadyPing, PREVIEW_READY_PING_INTERVAL_MS);
+    const readyPingExpiry = window.setTimeout(() => window.clearInterval(readyPingInterval), PREVIEW_READY_PING_MAX_MS);
+    sendReadyPing();
     const handleMessage = (event: MessageEvent) => {
       if (event.source !== hostRef.current?.querySelector("iframe")?.contentWindow) return;
       const data = event.data;
       if (data?.revision !== revision) return;
       if (data.source === PREVIEW_READY_SOURCE) {
+        readyAcknowledged = true;
+        window.clearInterval(readyPingInterval);
+        window.clearTimeout(readyPingExpiry);
         onReady?.();
         coordinator.markReady(target);
       } else if (isPreviewErrorMessage(data)) {
@@ -336,7 +358,11 @@ export function usePreviewFrameEvents({
       }
     };
     window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
+    return () => {
+      window.removeEventListener("message", handleMessage);
+      window.clearInterval(readyPingInterval);
+      window.clearTimeout(readyPingExpiry);
+    };
   }, [conversationId, coordinator, enabled, hostRef, onElementPrompt, onElementSelected, onInfrastructureFault, onReady, revision, sources]);
 }
 

@@ -519,6 +519,11 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               console.warn("Sandpack external runtime unavailable; verified the visible failure state and retry control.");
             }
 
+            const openSessionsButton = document.querySelector(".ob-sidebar-collapsed-top button:first-child");
+            if (openSessionsButton instanceof HTMLButtonElement) {
+              openSessionsButton.click();
+              await new Promise((resolve) => setTimeout(resolve, 150));
+            }
             const originalProjectRow = Array.from(document.querySelectorAll(".ob-session"))
               .find((row) => row.textContent?.includes("pony-smoke"));
             const originalProjectButton = originalProjectRow?.querySelector(".ob-session-main");

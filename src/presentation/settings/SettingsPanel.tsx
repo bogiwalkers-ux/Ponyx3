@@ -90,7 +90,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                           model: switchingToVercelGateway
                             ? "alibaba/qwen4-35b-a3b"
                             : switchingToOpenRouter
-                              ? OPENROUTER_FREE_MODELS[0].id
+                              ? "nvidia/nemotron-3.5-lightning:free"
                               : nextProvider === "google"
                                 ? "gemini-3.5-flash-lite"
                                 : settings.ai.model,
@@ -154,7 +154,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                 {settings.ai.apiType === "vercel-gateway" ? (
                   <p className="ob-help">Request Vercel AI Gateway pada mode Vite lokal diteruskan melalui proxy same-origin PONYX3 untuk menghindari kegagalan CORS. API key tetap tersimpan di penyimpanan browser dan digunakan sebagai header autentikasi; jangan gunakan konfigurasi ini sebagai penyimpanan rahasia untuk deployment publik.</p>
                 ) : settings.ai.apiType === "openai-compatible" ? (
-                  <p className="ob-help">OpenRouter memakai endpoint https://openrouter.ai/api/v1. Pilih model gratis yang tersedia atau masukkan ID model lain secara manual. Varian :free memiliki batas standar 50 request per hari dan 20 per menit; percobaan gagal juga dapat dihitung. Ketersediaan model gratis dapat berubah. API key disimpan di penyimpanan browser PONYX3, bukan di GitHub atau environment hosting.</p>
+                  <p className="ob-help">OpenRouter memakai endpoint https://openrouter.ai/api/v1. Nemotron 3.5 Lightning direkomendasikan untuk Build dan eksekusi agent; ERNIE 5.5 Flash Preview untuk Chat dan perencanaan. Varian :free memiliki batas penggunaan dan ketersediaan yang dapat berubah. API key disimpan di penyimpanan browser PONYX3, bukan di GitHub atau environment hosting.</p>
                 ) : (
                   <p className="ob-help">Gemini 3.5 Flash-Lite digunakan sebagai default. API key disimpan di penyimpanan browser PONYX3, bukan di environment variable hosting (Netlify/bolt.new).</p>
                 )}

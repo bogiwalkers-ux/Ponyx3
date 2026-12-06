@@ -145,6 +145,35 @@ describe("CodingAgentService", () => {
     expect(model.requests).toEqual([]);
   });
 
+  it("cancels and waits for an active run before project reset", async () => {
+    const ids = new SequentialIdGenerator();
+    const session = new ApplicationSession(
+      createEmptyDatabase(1),
+      new AppDatabaseRepository(new InMemoryKeyValueStorage()),
+      ids,
+      new FixedClock(100),
+    );
+    const created = await session.createConversation();
+    if (!created.ok) throw new Error("create failed");
+    const model = new InterruptibleModel();
+    const service = new CodingAgentService(
+      session,
+      model,
+      new PreviewCoordinator(),
+      ids,
+      new FixedClock(100),
+    );
+
+    const activeRun = service.run(created.value, [{ type: "text", text: "Build a project" }]);
+    await model.firstRequestReady;
+    expect(service.isRunning(created.value)).toBe(true);
+
+    await expect(service.cancelAndWait(created.value)).resolves.toBe(true);
+    expect(await activeRun).toMatchObject({ ok: true, value: { state: { status: "cancelled" } } });
+    expect(service.isRunning(created.value)).toBe(false);
+    expect(session.snapshot().conversations[created.value].conversation.messages).toHaveLength(1);
+  });
+
   it("keeps hidden context out of persisted user messages while sending it to the model", async () => {
     const ids = new SequentialIdGenerator();
     const session = new ApplicationSession(

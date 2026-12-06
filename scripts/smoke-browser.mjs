@@ -285,14 +285,74 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
         },
       }));
     });
+    let initialDom = "";
+    let reloadInspectionStarted = false;
     socket.addEventListener("message", (event) => {
       const message = JSON.parse(String(event.data));
-      if (message.id !== 1) return;
-      clearTimeout(timeout);
-      socket.close();
-      const value = message.result?.result?.value;
-      if (typeof value === "string") resolve(value);
-      else reject(new Error(`Failed reading browser DOM: ${JSON.stringify(message)}`));
+      if (message.id === 1) {
+        const value = message.result?.result?.value;
+        if (typeof value !== "string") {
+          clearTimeout(timeout);
+          socket.close();
+          reject(new Error(`Failed reading browser DOM: ${JSON.stringify(message)}`));
+          return;
+        }
+        initialDom = value;
+        socket.send(JSON.stringify({ id: 2, method: "Page.enable" }));
+        socket.send(JSON.stringify({ id: 3, method: "Page.reload", params: { ignoreCache: true } }));
+        return;
+      }
+      if (message.method === "Page.loadEventFired" && !reloadInspectionStarted) {
+        reloadInspectionStarted = true;
+        setTimeout(() => {
+          socket.send(JSON.stringify({
+            id: 4,
+            method: "Runtime.evaluate",
+            params: {
+              expression: `(async () => {
+                const waitFor = async (selector, predicate = () => true) => {
+                  for (let attempt = 0; attempt < 60; attempt += 1) {
+                    const element = document.querySelector(selector);
+                    if (element && predicate(element)) return element;
+                    await new Promise((resolve) => setTimeout(resolve, 200));
+                  }
+                  return null;
+                };
+                const brand = await waitFor(".ponyx3-brand strong");
+                if (!brand || brand.textContent?.trim() !== "PONYX3") {
+                  throw new Error("PONYX3 did not boot after reload");
+                }
+                const toolsNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
+                  .find((button) => button.textContent?.trim() === "Tools");
+                if (!(toolsNav instanceof HTMLButtonElement)) throw new Error("Tools navigation missing after reload");
+                toolsNav.click();
+                const filesCard = await waitFor(".ponyx3-tool-card", (element) =>
+                  element.textContent?.includes("Files & Code Editor") && !element.disabled
+                );
+                if (!(filesCard instanceof HTMLButtonElement)) {
+                  throw new Error("Imported project did not survive page reload");
+                }
+                filesCard.click();
+                const editor = await waitFor(".cm-content");
+                if (!(editor instanceof HTMLElement) || !editor.textContent?.includes("PONYX3 persisted edit")) {
+                  throw new Error("Manual file edit did not survive page reload");
+                }
+                return "PONYX3 app and edited project survived reload";
+              })()`,
+              returnByValue: true,
+              awaitPromise: true,
+            },
+          }));
+        }, 8_000);
+        return;
+      }
+      if (message.id === 4) {
+        clearTimeout(timeout);
+        socket.close();
+        const value = message.result?.result?.value;
+        if (typeof value === "string") resolve(initialDom);
+        else reject(new Error(`Reload persistence check failed: ${JSON.stringify(message)}`));
+      }
     });
     socket.addEventListener("error", () => {
       clearTimeout(timeout);

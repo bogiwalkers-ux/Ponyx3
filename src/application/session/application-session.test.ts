@@ -131,6 +131,90 @@ describe("ApplicationSession", () => {
     });
   });
 
+  it("resets Build and Chat together while preserving unrelated projects", async () => {
+    const session = new ApplicationSession(
+      createEmptyDatabase(1),
+      new AppDatabaseRepository(new InMemoryKeyValueStorage()),
+      new SequentialIdGenerator(),
+      new FixedClock(400),
+    );
+    const build = await session.createConversation({ title: "Build" });
+    const chat = await session.createConversation({ title: "Chat" });
+    const other = await session.createConversation({ title: "Other project" });
+    if (!build.ok || !chat.ok || !other.ok) throw new Error("create failed");
+    for (const [id, text] of [[build.value, "build"], [chat.value, "chat"], [other.value, "other"]] as const) {
+      await session.appendConversationMessages(id, [{
+        id: `message-${text}` as MessageId,
+        role: "user",
+        createdAt: 100,
+        content: [{ type: "text", text }],
+      }]);
+      await session.applyProjectOperations(id, [
+        { type: "write-file", path: "index.html", content: text },
+      ]);
+    }
+
+    expect(await session.resetConversations([build.value, chat.value, build.value])).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    const database = session.snapshot();
+    for (const id of [build.value, chat.value]) {
+      expect(database.conversations[id].conversation.messages).toEqual([]);
+      expect(database.conversations[id].project.files).toEqual({});
+      expect(database.snapshots[id]).toEqual([]);
+    }
+    expect(database.conversations[other.value].conversation.messages).toHaveLength(1);
+    expect(database.conversations[other.value].project.files).toEqual({ "index.html": "other" });
+  });
+
+  it("does not partially reset Build and Chat when the atomic reset cannot persist", async () => {
+    const storage = new InMemoryKeyValueStorage();
+    const initial = new ApplicationSession(
+      createEmptyDatabase(1),
+      new AppDatabaseRepository(storage),
+      new SequentialIdGenerator(),
+      new FixedClock(500),
+    );
+    const build = await initial.createConversation({ title: "Build" });
+    const chat = await initial.createConversation({ title: "Chat" });
+    if (!build.ok || !chat.ok) throw new Error("create failed");
+    for (const id of [build.value, chat.value]) {
+      await initial.appendConversationMessages(id, [{
+        id: `message-${id}` as MessageId,
+        role: "user",
+        createdAt: 100,
+        content: [{ type: "text", text: "keep this history" }],
+      }]);
+      await initial.applyProjectOperations(id, [
+        { type: "write-file", path: "index.html", content: "keep this file" },
+      ]);
+    }
+    const before = initial.snapshot();
+    const failingStorage: KeyValueStorage = {
+      get: (key) => storage.get(key),
+      set: async () => { throw new Error("disk full"); },
+      remove: (key) => storage.remove(key),
+    };
+    const failingSession = new ApplicationSession(
+      before,
+      new AppDatabaseRepository(failingStorage),
+      new SequentialIdGenerator(),
+      new FixedClock(600),
+    );
+
+    expect(await failingSession.resetConversations([build.value, chat.value])).toEqual({
+      ok: false,
+      error: { code: "persistence-error", message: "disk full" },
+    });
+    for (const id of [build.value, chat.value]) {
+      expect(failingSession.snapshot().conversations[id].conversation.messages).toHaveLength(1);
+      expect(failingSession.snapshot().conversations[id].project.files).toEqual({
+        "index.html": "keep this file",
+      });
+    }
+  });
+
   it("keeps conversation and snapshot deletion in one commit", async () => {
     const session = new ApplicationSession(
       createEmptyDatabase(1),

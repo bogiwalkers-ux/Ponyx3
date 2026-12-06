@@ -42,3 +42,10 @@ function fnv1a(value: string): string {
   }
   return (hash >>> 0).toString(36);
 }
+
+/** A late compiler result must not overwrite a revision that already timed out or settled. */
+export function canCommitPreviewDocument(
+  status: "queued" | "compiling" | "ready" | "failed" | undefined,
+): boolean {
+  return status === "queued" || status === "compiling";
+}

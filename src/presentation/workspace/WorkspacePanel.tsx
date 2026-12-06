@@ -408,7 +408,7 @@ export function WorkspacePanel({
                 <button className="is-icon" onClick={retryPreview} aria-label={t.workspace.retry} title={t.workspace.retry}>
                   <Icon name="refresh" size={15} />
                 </button>
-                <button className={showConsole ? "is-icon is-active" : "is-icon"} onClick={() => setShowConsole((value) => { const next = !value; onConsoleVisibilityChange?.(next); return next; })} aria-label={showConsole ? t.workspace.hideConsole : t.workspace.showConsole} title={showConsole ? t.workspace.hideConsole : t.workspace.showConsole}>
+                <button className={showConsole ? "is-icon is-active" : "is-icon"} onClick={() => { const next = !showConsole; setShowConsole(next); onConsoleVisibilityChange?.(next); }} aria-label={showConsole ? t.workspace.hideConsole : t.workspace.showConsole} title={showConsole ? t.workspace.hideConsole : t.workspace.showConsole}>
                   <Icon name="terminal" size={15} />
                 </button>
               </>

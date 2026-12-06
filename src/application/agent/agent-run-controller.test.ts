@@ -197,6 +197,26 @@ describe("AgentRunController", () => {
     expect(new Set(result.messages.map((message) => message.id)).size).toBe(result.messages.length);
   });
 
+  it("fails instead of reporting success when the provider ends without a finish event", async () => {
+    const model = new ScriptedModel([[]]);
+    const controller = new AgentRunController(
+      model,
+      new ToolRegistry(),
+      new SequentialIdGenerator(),
+      new FixedClock(100),
+    );
+
+    const result = await controller.run([]);
+
+    expect(result.state).toMatchObject({
+      status: "failed",
+      error: {
+        code: "agent-run-failed",
+        message: "The AI provider ended the response without a finish event.",
+      },
+    });
+  });
+
   it("returns structured errors for unregistered tools", async () => {
     const ids = new SequentialIdGenerator();
     const callId = ids.next("tool-call") as ToolCallId;

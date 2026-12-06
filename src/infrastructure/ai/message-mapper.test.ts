@@ -90,7 +90,7 @@ describe("AI SDK message mapper", () => {
         { type: "file", mediaType: "application/pdf", filename: "brief.pdf" },
       ],
     });
-    expect(mapped[2]).toMatchObject({
+    expect(mapped[1]).toMatchObject({
       role: "assistant",
       content: [
         { type: "reasoning", text: "Need files" },

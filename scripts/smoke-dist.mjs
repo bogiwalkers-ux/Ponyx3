@@ -10,6 +10,27 @@ const referencedAssets = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
   .map((value) => value.replace(/^\//, ""));
 
 const failures = [];
+const virtualSelfSeedPath = join(dist, "virtual-self-source.json");
+try {
+  const seed = JSON.parse(readFileSync(virtualSelfSeedPath, "utf8"));
+  const sourceFiles = seed?.files;
+  if (seed?.version !== 1 || !sourceFiles || typeof sourceFiles !== "object" || Array.isArray(sourceFiles)) {
+    failures.push("Virtual Self source seed has an invalid version or file map");
+  } else {
+    const sourcePaths = Object.keys(sourceFiles);
+    if (sourcePaths.length === 0) failures.push("Virtual Self source seed is empty");
+    for (const requiredPath of ["package.json", "package-lock.json", "src/presentation/shell/AppShell.tsx", "src-tauri/Cargo.lock"]) {
+      if (!(requiredPath in sourceFiles)) failures.push(`Virtual Self source seed is missing ${requiredPath}`);
+    }
+    if (sourcePaths.some((path) =>
+      /(^|\\/)\\.env(?:\\.|$)/i.test(path)
+      || /(^|\\/)(?:secret|secrets|credential|credentials)(?:[._-]|\\/|$)/i.test(path)
+      || /\\.(?:pem|key|p12|pfx|keystore|jks|crt)$/i.test(path)
+    )) failures.push("Virtual Self source seed includes a credential-like path");
+  }
+} catch (error) {
+  failures.push(`Virtual Self source seed is missing or invalid: ${error instanceof Error ? error.message : String(error)}`);
+}
 for (const asset of referencedAssets) {
   const path = join(dist, asset);
   try {

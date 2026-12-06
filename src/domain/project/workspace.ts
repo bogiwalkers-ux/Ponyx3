@@ -204,6 +204,16 @@ export class ProjectWorkspace {
           ),
         );
       }
+      if (content.indexOf(patch.search, position + patch.search.length) >= 0) {
+        return err(
+          this.failure(
+            "patch-ambiguous",
+            index,
+            rawPath,
+            `Patch ${patchIndex + 1} matched multiple locations in ${rawPath}; use a more specific search string`,
+          ),
+        );
+      }
       content = `${content.slice(0, position)}${patch.replace}${content.slice(position + patch.search.length)}`;
     }
     if (content === original) return ok(undefined);

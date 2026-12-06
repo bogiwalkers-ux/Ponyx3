@@ -597,6 +597,22 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!importLogRows.some((row) => row.textContent?.includes("ZIP Import"))) {
               throw new Error("Logs & Diagnostics did not display the ZIP import activity");
             }
+            const firstLogRow = document.querySelector(".ponyx3-log-row");
+            const copyLogButton = firstLogRow?.querySelector(".ponyx3-log-copy");
+            if (!(copyLogButton instanceof HTMLButtonElement)) {
+              throw new Error("Each Diagnostics log entry must expose a Copy button");
+            }
+            let copiedLogText = "";
+            Object.defineProperty(navigator, "clipboard", {
+              configurable: true,
+              value: { writeText: async (value) => { copiedLogText = value; } },
+            });
+            copyLogButton.click();
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            if (!copiedLogText.includes("[") || copyLogButton.textContent?.trim() !== "Tersalin") {
+              throw new Error("Diagnostics Copy button did not copy the selected log entry");
+            }
+            delete navigator.clipboard;
             const logFilters = Array.from(document.querySelectorAll(".ponyx3-log-filters button"));
             const errorFilter = logFilters.find((button) => button.textContent?.trim() === "Error");
             const allFilter = logFilters.find((button) => button.textContent?.trim() === "Semua");

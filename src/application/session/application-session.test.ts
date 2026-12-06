@@ -86,6 +86,50 @@ describe("ApplicationSession", () => {
     expect(session.snapshot().snapshots[id]).toEqual([]);
   });
 
+  it("resets only the selected project and preserves every other project's files and messages", async () => {
+    const session = new ApplicationSession(
+      createEmptyDatabase(1),
+      new AppDatabaseRepository(new InMemoryKeyValueStorage()),
+      new SequentialIdGenerator(),
+      new FixedClock(300),
+    );
+    const first = await session.createConversation({ title: "Project A" });
+    const second = await session.createConversation({ title: "Project B" });
+    if (!first.ok || !second.ok) throw new Error("create failed");
+
+    await session.appendConversationMessages(first.value, [{
+      id: "message-a" as MessageId,
+      role: "user",
+      createdAt: 100,
+      content: [{ type: "text", text: "A history" }],
+    }]);
+    await session.appendConversationMessages(second.value, [{
+      id: "message-b" as MessageId,
+      role: "user",
+      createdAt: 200,
+      content: [{ type: "text", text: "B history" }],
+    }]);
+    await session.applyProjectOperations(first.value, [
+      { type: "write-file", path: "index.html", content: "<h1>A</h1>" },
+    ]);
+    await session.applyProjectOperations(second.value, [
+      { type: "write-file", path: "index.html", content: "<h1>B</h1>" },
+    ]);
+
+    expect(await session.resetConversation(first.value)).toEqual({ ok: true, value: undefined });
+    const database = session.snapshot();
+    expect(database.conversations[first.value].conversation.messages).toEqual([]);
+    expect(database.conversations[first.value].project.files).toEqual({});
+    expect(database.snapshots[first.value]).toEqual([]);
+    expect(database.conversations[second.value].conversation.messages).toHaveLength(1);
+    expect(database.conversations[second.value].conversation.messages[0].content).toEqual([
+      { type: "text", text: "B history" },
+    ]);
+    expect(database.conversations[second.value].project.files).toEqual({
+      "index.html": "<h1>B</h1>",
+    });
+  });
+
   it("keeps conversation and snapshot deletion in one commit", async () => {
     const session = new ApplicationSession(
       createEmptyDatabase(1),

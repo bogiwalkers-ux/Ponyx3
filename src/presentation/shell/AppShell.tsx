@@ -126,8 +126,10 @@ export function AppShell() {
         if (buildMissing) {
           const next = Object.values(database.conversations)
             .map((item) => item.conversation)
-            .filter((item) => item.id !== chatId && item.title !== "PONYX3 Chat")
-            .sort((left, right) => right.updatedAt - left.updatedAt)[0]?.id;
+            .filter((item) => item.id !== chatId && item.title !== "PONYX3 Chat" && !item.archived)
+            .sort((left, right) =>
+              Number(right.pinned) - Number(left.pinned) || right.updatedAt - left.updatedAt,
+            )[0]?.id;
           if (next) setBuildId(next);
           else {
             const created = await runtime.session.createConversation({ title: "PONYX3 Build" });

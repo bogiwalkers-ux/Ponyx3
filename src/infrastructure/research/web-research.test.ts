@@ -61,6 +61,17 @@ describe("WebResearchAdapter", () => {
     );
   });
 
+  it("does not read pages when web search is disabled", async () => {
+    const fetcher = vi.fn();
+    const result = await new WebResearchAdapter(new FetchHttpClient(fetcher)).read(
+      DEFAULT_SETTINGS.webSearch,
+      ["https://page.test/article"],
+      new AbortController().signal,
+    );
+    expect(result).toMatchObject({ ok: false, error: { code: "disabled" } });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("rejects non-HTTP page schemes before network access", async () => {
     const fetcher = vi.fn();
     const result = await new WebResearchAdapter(new FetchHttpClient(fetcher)).read(

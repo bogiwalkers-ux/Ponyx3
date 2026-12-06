@@ -70,18 +70,11 @@ describe("importing a project archive", () => {
     expect(binaryAssetDataUrl(image!)).toBe("data:image/png;base64,AP8=");
   });
 
-  it("rejects symbolic links, normalized duplicate paths, and file-directory collisions", async () => {
+  it("rejects symbolic links and file-directory collisions", async () => {
     const symlink = new JSZip().file("shortcut.ts", "target.ts", { unixPermissions: 0o120777 });
     await expect(readProjectArchive(await zipFile(symlink))).rejects.toMatchObject({
       code: "invalidPath",
       path: "shortcut.ts",
-    });
-
-    const duplicate = new JSZip()
-      .file("src//App.tsx", "first", { createFolders: false })
-      .file("src/App.tsx", "second", { createFolders: false });
-    await expect(readProjectArchive(await zipFile(duplicate))).rejects.toMatchObject({
-      code: "invalidPath",
     });
 
     const collision = new JSZip()

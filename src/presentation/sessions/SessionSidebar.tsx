@@ -86,8 +86,22 @@ export function SessionSidebar({
 
   const importLabel = importingProject ? t.sidebar.importingProject : t.sidebar.importProject;
   async function createNewConversation() {
-    const created = await runtime.session.createConversation();
-    if (created.ok) onConversationCreated?.(created.value);
+    try {
+      const created = await runtime.session.createConversation();
+      if (created.ok) onConversationCreated?.(created.value);
+      else window.alert(`Could not create project: ${created.error.message}`);
+    } catch (error) {
+      window.alert(`Could not create project: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  async function updateProject(id: ConversationId, update: Parameters<typeof runtime.session.updateConversation>[1]) {
+    try {
+      const result = await runtime.session.updateConversation(id, update);
+      if (!result.ok) window.alert(`Could not update project: ${result.error.message}`);
+    } catch (error) {
+      window.alert(`Could not update project: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
   const importInput = (
     <input
@@ -171,7 +185,7 @@ export function SessionSidebar({
           <button
             onClick={() => {
               setOpenMenuId(null);
-              void runtime.session.updateConversation(conversation.id, {
+              void updateProject(conversation.id, {
                 pinned: !conversation.pinned,
               });
             }}
@@ -182,7 +196,7 @@ export function SessionSidebar({
           <button
             onClick={() => {
               setOpenMenuId(null);
-              void runtime.session.updateConversation(conversation.id, {
+              void updateProject(conversation.id, {
                 archived: !conversation.archived,
               });
             }}
@@ -199,6 +213,9 @@ export function SessionSidebar({
             setOpenMenuId(null);
             void runtime.session.forkConversation(conversation.id).then((forked) => {
               if (forked.ok) onConversationCreated?.(forked.value);
+              else window.alert(`Could not duplicate project: ${forked.error.message}`);
+            }).catch((error: unknown) => {
+              window.alert(`Could not duplicate project: ${error instanceof Error ? error.message : String(error)}`);
             });
           }}>
             <Icon name="code" size={15} />{t.sidebar.fork}
@@ -277,5 +294,11 @@ async function rename(
   titlePrompt: string,
 ) {
   const title = window.prompt(titlePrompt, current ?? "");
-  if (title?.trim()) await session.updateConversation(id, { title: title.trim() });
+  if (!title?.trim()) return;
+  try {
+    const result = await session.updateConversation(id, { title: title.trim() });
+    if (!result.ok) window.alert(`Could not rename project: ${result.error.message}`);
+  } catch (error) {
+    window.alert(`Could not rename project: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }

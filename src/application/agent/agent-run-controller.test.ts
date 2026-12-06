@@ -217,6 +217,37 @@ describe("AgentRunController", () => {
     });
   });
 
+  it("fails instead of reporting success when the provider reaches its token limit", async () => {
+    const model = new ScriptedModel([[
+      { type: "text-delta", delta: "The page has been partially" },
+      { type: "finish", reason: "length" },
+    ]]);
+    const controller = new AgentRunController(
+      model,
+      new ToolRegistry(),
+      new SequentialIdGenerator(),
+      new FixedClock(100),
+    );
+    const persistedMessages: ConversationMessage[] = [];
+
+    const result = await controller.run([], {
+      onMessage: (message) => persistedMessages.push(message),
+    });
+
+    expect(result.state).toMatchObject({
+      status: "failed",
+      error: {
+        code: "agent-run-failed",
+        message: "The AI provider reached its response token limit before finishing. Continue with a shorter request.",
+      },
+    });
+    expect(result.messages.at(-1)).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "The page has been partially" }],
+    });
+    expect(persistedMessages).toHaveLength(1);
+  });
+
   it("returns structured errors for unregistered tools", async () => {
     const ids = new SequentialIdGenerator();
     const callId = ids.next("tool-call") as ToolCallId;

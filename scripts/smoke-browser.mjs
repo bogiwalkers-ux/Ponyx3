@@ -176,6 +176,12 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               throw new Error("Clear API key action should be present and disabled when no key is configured");
             }
             const setInputValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+            setInputValue?.call(apiKeyInput, "   ");
+            apiKeyInput.dispatchEvent(new Event("input", { bubbles: true }));
+            await new Promise((resolve) => setTimeout(resolve, 30));
+            if (!clearApiKey.disabled || !apiKeyStatus.textContent?.includes("API key belum diisi")) {
+              throw new Error("Whitespace-only API key should be treated as empty");
+            }
             setInputValue?.call(apiKeyInput, "PONYX3-SMOKE-ONLY-NOT-A-REAL-KEY");
             apiKeyInput.dispatchEvent(new Event("input", { bubbles: true }));
             await new Promise((resolve) => setTimeout(resolve, 50));

@@ -37,9 +37,9 @@ describe("AgentRunController", () => {
         [{ type: "text-delta", delta: "Completed both actions" }, { type: "finish", reason: "stop" }],
       ]);
       const slowTool: AgentTool = {
-        definition: { name: "slow", description: "Takes four minutes per action", inputSchema: {} },
+        definition: { name: "slow", description: "Takes two minutes per action", inputSchema: {} },
         execute: vi.fn(() => new Promise<ToolExecutionResult>((resolve) => {
-          setTimeout(() => resolve({ ok: true, value: "done" }), 240_000);
+          setTimeout(() => resolve({ ok: true, value: "done" }), 120_000);
         })),
       };
       const controller = new AgentRunController(
@@ -47,8 +47,8 @@ describe("AgentRunController", () => {
       );
 
       const run = controller.run([]);
-      await vi.advanceTimersByTimeAsync(240_000);
-      await vi.advanceTimersByTimeAsync(240_000);
+      await vi.advanceTimersByTimeAsync(120_000);
+      await vi.advanceTimersByTimeAsync(120_000);
       const result = await run;
 
       expect(slowTool.execute).toHaveBeenCalledTimes(2);

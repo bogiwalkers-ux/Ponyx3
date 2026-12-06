@@ -177,6 +177,14 @@ export class CodingAgentService {
     return true;
   }
 
+  async cancelAndWait(conversationId: ConversationId): Promise<boolean> {
+    const active = this.runs.get(conversationId);
+    if (!active) return false;
+    active.controller.cancel();
+    await active.finished;
+    return true;
+  }
+
   private async executeRun({
     conversationId,
     userMessage,

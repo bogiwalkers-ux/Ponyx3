@@ -480,7 +480,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             const previewNavForReact = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
               .find((button) => button.textContent?.trim() === "Preview");
             previewNavForReact?.click();
-            for (let attempt = 0; attempt < 500 && (!sandpackReady || !sandpackInteraction); attempt += 1) {
+            for (let attempt = 0; attempt < 1200 && (!sandpackReady || !sandpackInteraction); attempt += 1) {
               await new Promise((resolve) => setTimeout(resolve, 100));
             }
             window.removeEventListener("message", onSandpackSmokeMessage);

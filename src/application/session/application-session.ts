@@ -35,11 +35,13 @@ export interface CreateConversationOptions {
   readonly project?: Omit<ProjectTree, "revision">;
 }
 export type ApplicationListener = (database: AppDatabase) => void;
+export type PersistenceConflictListener = (message: string) => void;
 
 export class ApplicationSession {
   private database: AppDatabase;
   private readonly workspaces = new Map<ConversationId, ProjectWorkspace>();
   private readonly listeners = new Set<ApplicationListener>();
+  private readonly persistenceConflictListeners = new Set<PersistenceConflictListener>();
   private queue: Promise<void> = Promise.resolve();
   private memoryBook: MemoryBook;
 
@@ -60,6 +62,11 @@ export class ApplicationSession {
   subscribe(listener: ApplicationListener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  subscribePersistenceConflicts(listener: PersistenceConflictListener): () => void {
+    this.persistenceConflictListeners.add(listener);
+    return () => this.persistenceConflictListeners.delete(listener);
   }
 
   createConversation(
@@ -459,6 +466,9 @@ export class ApplicationSession {
   private async commit(next: AppDatabase): Promise<Result<void, ApplicationError>> {
     const saved = await this.repository.save(next);
     if (!saved.ok) {
+      if (saved.error.code === "conflict") {
+        for (const listener of this.persistenceConflictListeners) listener(saved.error.message);
+      }
       return err({ code: "persistence-error", message: saved.error.message });
     }
     this.database = next;

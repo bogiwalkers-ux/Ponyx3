@@ -38,6 +38,7 @@ export interface PreviewError {
 
 type CommandListener = (command: PreviewCommand) => void;
 type StateListener = (state: PreviewRevisionState) => void;
+const MAX_PREVIEW_LOG_ENTRIES = 500;
 export type PreviewTarget = number | { readonly conversationId?: string; readonly revision: number };
 
 interface Waiter {
@@ -73,6 +74,14 @@ export class PreviewCoordinator {
         }
       }
       this.currentByScope.set(scope, command.revision);
+      // Only the active revision is queried by the UI and agent. Drop older
+      // settled states so long editing sessions do not retain every revision.
+      for (const key of this.states.keys()) {
+        const previous = parseKey(key);
+        if (previous.scope === scope && previous.revision < command.revision) {
+          this.states.delete(key);
+        }
+      }
     }
     this.setState({
       status: "queued",
@@ -138,7 +147,10 @@ export class PreviewCoordinator {
     if (!current || !this.isCurrent(target)) return;
     const merged = new Map(current.logs.map((entry) => [entry.id, entry]));
     for (const entry of logs) merged.set(entry.id, entry);
-    this.setState({ ...current, logs: [...merged.values()] });
+    this.setState({
+      ...current,
+      logs: [...merged.values()].slice(-MAX_PREVIEW_LOG_ENTRIES),
+    });
   }
 
   state(target?: PreviewTarget): PreviewRevisionState | null {

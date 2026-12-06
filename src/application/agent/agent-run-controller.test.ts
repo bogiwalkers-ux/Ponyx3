@@ -24,7 +24,7 @@ class ScriptedModel implements LanguageModelPort {
 }
 
 describe("AgentRunController", () => {
-  it("gives every tool action its own five-minute deadline", async () => {
+  it("gives every tool action its own three-minute deadline", async () => {
     vi.useFakeTimers();
     try {
       const ids = new SequentialIdGenerator();
@@ -62,7 +62,7 @@ describe("AgentRunController", () => {
     }
   });
 
-  it("stops an individual model request after five minutes when the provider ignores abort", async () => {
+  it("stops an individual model request after three minutes when the provider ignores abort", async () => {
     vi.useFakeTimers();
     try {
       let markStarted!: () => void;
@@ -93,7 +93,7 @@ describe("AgentRunController", () => {
     }
   });
 
-  it("stops an individual tool action after five minutes when the tool ignores abort", async () => {
+  it("stops an individual tool action after three minutes when the tool ignores abort", async () => {
     vi.useFakeTimers();
     try {
       const ids = new SequentialIdGenerator();
@@ -536,7 +536,7 @@ describe("AgentRunController", () => {
     });
   });
 
-  it("stops a model request after five minutes when the provider ignores abort", async () => {
+  it("stops a model request after three minutes when the provider ignores abort", async () => {
     vi.useFakeTimers();
     try {
       let markStarted!: () => void;
@@ -567,7 +567,7 @@ describe("AgentRunController", () => {
     }
   });
 
-  it("stops a tool action after five minutes when the tool ignores abort", async () => {
+  it("stops a tool action after three minutes when the tool ignores abort", async () => {
     vi.useFakeTimers();
     try {
       const ids = new SequentialIdGenerator();

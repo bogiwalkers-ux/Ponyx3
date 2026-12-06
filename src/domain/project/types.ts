@@ -49,7 +49,10 @@ export type WorkspaceErrorCode =
   | "empty-search"
   | "patch-not-found"
   | "patch-ambiguous"
-  | "recursive-move";
+  | "recursive-move"
+  | "file-too-large"
+  | "project-too-large"
+  | "too-many-files";
 
 export interface WorkspaceError {
   readonly code: WorkspaceErrorCode;

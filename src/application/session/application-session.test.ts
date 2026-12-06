@@ -122,9 +122,10 @@ describe("ApplicationSession", () => {
     expect(database.conversations[first.value].project.files).toEqual({});
     expect(database.snapshots[first.value]).toEqual([]);
     expect(database.conversations[second.value].conversation.messages).toHaveLength(1);
-    expect(database.conversations[second.value].conversation.messages[0].content).toEqual([
-      { type: "text", text: "B history" },
-    ]);
+    expect(database.conversations[second.value].conversation.messages[0]).toMatchObject({
+      role: "user",
+      content: [{ type: "text", text: "B history" }],
+    });
     expect(database.conversations[second.value].project.files).toEqual({
       "index.html": "<h1>B</h1>",
     });

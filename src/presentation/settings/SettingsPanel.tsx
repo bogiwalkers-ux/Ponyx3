@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { MemoryId } from "@/domain/memory";
+import { OPENROUTER_FREE_MODELS } from "@/domain/settings";
 import type {
   AppSettings,
   AssetSearchEngine,
@@ -19,6 +20,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const t = dictionary(resolveLanguage(settings.system.language));
+  const isOpenRouterPreset = OPENROUTER_FREE_MODELS.some((preset) => preset.id === settings.ai.model);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -88,7 +90,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                           model: switchingToVercelGateway
                             ? "alibaba/qwen4-35b-a3b"
                             : switchingToOpenRouter
-                              ? ""
+                              ? OPENROUTER_FREE_MODELS[0].id
                               : nextProvider === "google"
                                 ? "gemini-3.5-flash-lite"
                                 : settings.ai.model,
@@ -96,7 +98,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                       });
                     }}
                   >
-                    <option value="openai-compatible">OpenRouter (manual)</option>
+                    <option value="openai-compatible">OpenRouter (free models)</option>
                     <option value="vercel-gateway">Vercel AI Gateway</option>
                     <option value="openai">OpenAI</option>
                     <option value="anthropic">Anthropic</option>
@@ -120,14 +122,41 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                       <option value="alibaba/qwen4-35b-a3b">Alibaba Qwen4 35B A3B</option>
                       <option value="nvidia/nemotron-3.5-lightning-free">NVIDIA Nemotron 3.5 Lightning (Free)</option>
                     </select>
+                  ) : settings.ai.apiType === "openai-compatible" ? (
+                    <>
+                      <select
+                        value={isOpenRouterPreset ? settings.ai.model : "__custom__"}
+                        onChange={(event) => setSettings({
+                          ...settings,
+                          ai: {
+                            ...settings.ai,
+                            model: event.target.value === "__custom__" ? "" : event.target.value,
+                          },
+                        })}
+                      >
+                        {OPENROUTER_FREE_MODELS.map((preset) => (
+                          <option value={preset.id} key={preset.id}>{preset.label}</option>
+                        ))}
+                        <option value="__custom__">Custom model ID…</option>
+                      </select>
+                      {!isOpenRouterPreset ? (
+                        <input
+                          value={settings.ai.model}
+                          onChange={(event) => setSettings({ ...settings, ai: { ...settings.ai, model: event.target.value } })}
+                          placeholder="Masukkan ID model OpenRouter"
+                        />
+                      ) : null}
+                    </>
                   ) : (
                     <input value={settings.ai.model} onChange={(event) => setSettings({ ...settings, ai: { ...settings.ai, model: event.target.value } })} placeholder={settings.ai.apiType === "google" ? "gemini-3.5-flash-lite" : "Masukkan ID model"} />
                   )}
                 </Field>
                 {settings.ai.apiType === "vercel-gateway" ? (
                   <p className="ob-help">Request Vercel AI Gateway pada mode Vite lokal diteruskan melalui proxy same-origin PONYX3 untuk menghindari kegagalan CORS. API key tetap tersimpan di penyimpanan browser dan digunakan sebagai header autentikasi; jangan gunakan konfigurasi ini sebagai penyimpanan rahasia untuk deployment publik.</p>
+                ) : settings.ai.apiType === "openai-compatible" ? (
+                  <p className="ob-help">OpenRouter memakai endpoint https://openrouter.ai/api/v1. Pilih model gratis yang tersedia atau masukkan ID model lain secara manual. Varian :free memiliki batas standar 50 request per hari dan 20 per menit; percobaan gagal juga dapat dihitung. Ketersediaan model gratis dapat berubah. API key disimpan di penyimpanan browser PONYX3, bukan di GitHub atau environment hosting.</p>
                 ) : (
-                  <p className="ob-help">Gemini 3.5 Flash-Lite digunakan sebagai default. OpenRouter hanya aktif setelah dipilih manual di sini; setelah itu masukkan API key dan ID model yang ingin digunakan. API key disimpan di penyimpanan browser PONYX3, bukan di environment variable hosting (Netlify/bolt.new).</p>
+                  <p className="ob-help">Gemini 3.5 Flash-Lite digunakan sebagai default. API key disimpan di penyimpanan browser PONYX3, bukan di environment variable hosting (Netlify/bolt.new).</p>
                 )}
               </>
             ) : null}

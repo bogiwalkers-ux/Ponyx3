@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/build-agent-action-timeout
+      - feat/openrouter-free-model-presets
 
 permissions:
   contents: read

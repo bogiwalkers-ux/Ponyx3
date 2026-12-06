@@ -267,6 +267,17 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 !localPreview.getAttribute("srcdoc")?.includes("PONYX3 persisted edit")) {
               throw new Error("Manual CodeMirror edit was not saved into the live static HTML preview");
             }
+            const deviceGroup = Array.from(document.querySelectorAll('.ponyx3-workspace-panel .ob-segmented[role="group"]'))
+              .find((group) => group.querySelectorAll("button").length === 3);
+            if (!deviceGroup) throw new Error("Preview device-size controls are missing");
+            const deviceButtons = Array.from(deviceGroup.querySelectorAll("button"));
+            deviceButtons[2].click();
+            if (!document.querySelector(".ob-preview-frame.ob-device-mobile")) throw new Error("Preview did not switch to mobile size");
+            deviceButtons[1].click();
+            if (!document.querySelector(".ob-preview-frame.ob-device-tablet")) throw new Error("Preview did not switch to tablet size");
+            deviceButtons[0].click();
+            if (!document.querySelector(".ob-preview-frame.ob-device-desktop")) throw new Error("Preview did not switch back to desktop size");
+
             toolsNav.click();
             await new Promise((resolve) => setTimeout(resolve, 150));
             const filesCardAfterPreview = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
@@ -378,6 +389,32 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!document.querySelector(".ponyx3-logs-panel.is-visible")) {
               throw new Error("Tools Logs & Diagnostics card did not open Logs");
             }
+            const importLogRows = Array.from(document.querySelectorAll(".ponyx3-log-row"));
+            if (!importLogRows.some((row) => row.textContent?.includes("ZIP Import"))) {
+              throw new Error("Logs & Diagnostics did not display the ZIP import activity");
+            }
+            const logFilters = Array.from(document.querySelectorAll(".ponyx3-log-filters button"));
+            const errorFilter = logFilters.find((button) => button.textContent?.trim() === "Error");
+            const allFilter = logFilters.find((button) => button.textContent?.trim() === "Semua");
+            if (!(errorFilter instanceof HTMLButtonElement) || !(allFilter instanceof HTMLButtonElement)) {
+              throw new Error("Logs & Diagnostics severity filters are missing");
+            }
+            errorFilter.click();
+            if (document.querySelectorAll(".ponyx3-log-row").length !== 0) {
+              throw new Error("Logs Error filter did not hide non-error entries");
+            }
+            allFilter.click();
+            if (document.querySelectorAll(".ponyx3-log-row").length === 0) {
+              throw new Error("Logs All filter did not restore entries");
+            }
+            const clearLogsButton = document.querySelector(".ponyx3-log-clear");
+            if (!(clearLogsButton instanceof HTMLButtonElement)) throw new Error("Logs clear action is missing");
+            clearLogsButton.click();
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            if (document.querySelectorAll(".ponyx3-log-row").length !== 0) {
+              throw new Error("Logs clear action did not remove application log entries");
+            }
+
             const buildNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
               .find((button) => button.textContent?.trim() === "Build");
             buildNav?.click();

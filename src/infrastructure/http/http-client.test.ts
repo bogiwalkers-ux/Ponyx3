@@ -68,7 +68,7 @@ describe("FetchHttpClient", () => {
   });
 
   it("keeps the timeout active while reading the response body", async () => {
-    const fetcher = vi.fn(async () => new Response(
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => new Response(
       new ReadableStream({
         start(controller) {
           controller.enqueue(new TextEncoder().encode("{"));

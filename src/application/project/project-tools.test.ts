@@ -94,6 +94,17 @@ describe("project agent tools", () => {
       ok: false,
       error: { code: "invalid-input", message: "package_json must contain valid JSON" },
     });
+    for (const packageJson of ["null", "[]", '"package"']) {
+      expect(
+        await registry.execute("manage_dependencies", { package_json: packageJson }, { signal }),
+      ).toMatchObject({
+        ok: false,
+        error: {
+          code: "invalid-input",
+          message: "package_json must be a JSON object representing an npm package manifest",
+        },
+      });
+    }
   });
 });
 

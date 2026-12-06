@@ -326,6 +326,11 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
         }
         initialDom = value;
         socket.send(JSON.stringify({ id: 2, method: "Page.enable" }));
+        socket.send(JSON.stringify({
+          id: 5,
+          method: "Emulation.setDeviceMetricsOverride",
+          params: { width: 390, height: 844, deviceScaleFactor: 1, mobile: true },
+        }));
         socket.send(JSON.stringify({ id: 3, method: "Page.reload", params: { ignoreCache: true } }));
         return;
       }
@@ -348,6 +353,17 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 const brand = await waitFor(".ponyx3-brand strong");
                 if (!brand || brand.textContent?.trim() !== "PONYX3") {
                   throw new Error("PONYX3 did not boot after reload");
+                }
+                if (window.innerWidth > 430) throw new Error("Mobile viewport was not applied");
+                const mobileHeader = document.querySelector(".ponyx3-topbar");
+                const mobileComposer = document.querySelector(".ponyx3-panel.is-visible .ob-composer");
+                const mobileNav = document.querySelector(".ponyx3-bottom-nav");
+                for (const [name, element] of [["header", mobileHeader], ["composer", mobileComposer], ["navigation", mobileNav]]) {
+                  if (!(element instanceof HTMLElement)) throw new Error("Mobile " + name + " is missing");
+                  const rect = element.getBoundingClientRect();
+                  if (rect.left < -1 || rect.right > window.innerWidth + 1) {
+                    throw new Error("Mobile " + name + " overflows the viewport");
+                  }
                 }
                 const toolsNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
                   .find((button) => button.textContent?.trim() === "Tools");

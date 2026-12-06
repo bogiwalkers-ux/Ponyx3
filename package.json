@@ -1,21 +1,23 @@
 {
   "name": "open-vibe-coding",
-  "description": "Open Vibe Coding is a simple online vibe coding agent that helps users create web apps with natural language.",
+  "description": "PONYX3 is a mobile-first AI website development platform.",
   "private": true,
   "version": "1.3.1",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/owlfy-ai/open-vibe-coding.git"
+    "url": "https://github.com/bogiwalkers-ux/Ponyx3.git"
   },
   "bugs": {
-    "url": "https://github.com/owlfy-ai/open-vibe-coding/issues"
+    "url": "https://github.com/bogiwalkers-ux/Ponyx3/issues"
   },
-  "homepage": "https://owlfy-ai.github.io/open-vibe-coding/",
+  "homepage": "https://github.com/bogiwalkers-ux/Ponyx3#readme",
   "keywords": [
+    "ponyx3",
     "ai",
     "agent",
     "vibe-coding",
+    "website-builder",
     "sandpack",
     "tauri",
     "react",

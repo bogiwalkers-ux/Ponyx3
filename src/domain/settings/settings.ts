@@ -1,6 +1,6 @@
 import { err, ok, type Result } from "@/shared/result";
 
-export type ProviderType = "openai-compatible" | "openai" | "anthropic" | "google";
+export type ProviderType = "openai-compatible" | "openai" | "anthropic" | "google" | "vercel-gateway";
 export type WebSearchEngine = "tavily" | "firecrawl" | "builtin" | "disabled";
 export type AssetSearchEngine = "pixabay" | "unsplash" | "pexels" | "disabled";
 export type LanguagePreference = "system" | "zh" | "en";
@@ -100,7 +100,7 @@ export function normalizeSettings(settings: AppSettings | SettingsInput): AppSet
 
   return {
     ai: {
-      apiType: enumOr(effectiveAi.apiType, ["openai-compatible", "openai", "anthropic", "google"], DEFAULT_SETTINGS.ai.apiType),
+      apiType: enumOr(effectiveAi.apiType, ["openai-compatible", "openai", "anthropic", "google", "vercel-gateway"], DEFAULT_SETTINGS.ai.apiType),
       apiKey: stringOrDefault(effectiveAi.apiKey, DEFAULT_SETTINGS.ai.apiKey).trim(),
       apiBaseUrl: trimTrailingSlash(stringOrDefault(effectiveAi.apiBaseUrl, DEFAULT_SETTINGS.ai.apiBaseUrl).trim()),
       model: stringOrDefault(effectiveAi.model, DEFAULT_SETTINGS.ai.model).trim(),

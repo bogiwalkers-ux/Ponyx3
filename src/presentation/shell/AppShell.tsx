@@ -60,7 +60,7 @@ export function AppShell() {
         ?? (database.activeConversationId && database.conversations[database.activeConversationId]?.conversation.title !== "PONYX3 Chat" ? database.activeConversationId : null);
       if (!projectId || !database.conversations[projectId]) {
         const created = await runtime.session.createConversation({ title: "PONYX3 Build" });
-        if (!created.ok) return;
+        if (!created.ok) throw new Error(created.error.message);
         projectId = created.value;
       }
       setBuildId(projectId);
@@ -69,15 +69,20 @@ export function AppShell() {
         setChatId(existingChat);
       } else {
         const createdChat = await runtime.session.createConversation({ title: "PONYX3 Chat" });
-        if (!createdChat.ok) return;
+        if (!createdChat.ok) throw new Error(createdChat.error.message);
         setChatId(createdChat.value);
         window.localStorage.setItem("ponyx3.chatConversationId", createdChat.value);
       }
       window.localStorage.setItem("ponyx3.buildConversationId", projectId);
-      await runtime.session.switchConversation(projectId);
+      const switched = await runtime.session.switchConversation(projectId);
+      if (!switched.ok) throw new Error(switched.error.message);
       setBootstrapped(true);
     }
-    void ensureSessions();
+    void ensureSessions().catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      addAppLog({ level: "error", source: "Application Startup", message, detail: error instanceof Error ? error.stack : undefined });
+      window.alert(`PONYX3 gagal menyiapkan project karena penyimpanan berubah atau bermasalah: ${message} Muat ulang halaman untuk mengambil data terbaru.`);
+    });
   // Session IDs are intentionally initialized once, then maintained by this shell.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runtime.session]);

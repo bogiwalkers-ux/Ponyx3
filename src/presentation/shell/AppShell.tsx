@@ -210,6 +210,8 @@ export function AppShell() {
     }
     if (!window.confirm("Pulihkan Virtual Self ke source snapshot asli PONYX3? Semua edit di workspace Virtual Self saat ini akan diganti. Export ZIP terlebih dahulu jika ingin menyimpan perubahan.")) return;
     try {
+      // Stop source-editing runs before restoring the seed so late tool writes cannot undo the rollback.
+      await services?.agent.cancelAndWait(id);
       const source = await loadVirtualSelfSource();
       const restored = await runtime.session.replaceProject(id, source, "vite-react-ts", true);
       if (!restored.ok) throw new Error(restored.error.message);

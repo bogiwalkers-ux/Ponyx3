@@ -8,6 +8,7 @@ export type ThemePreference = "system" | "light" | "dark";
 
 export const OPENROUTER_FREE_MODELS = [
   { id: "nvidia/nemotron-3.5-lightning:free", label: "Nemotron 3.5 Lightning (Free) — Build & agent execution" },
+  { id: "nvidia/nemotron-3-ultra-550b-a55b-20260604:free", label: "Nemotron 3 Ultra (Free) — Advanced reasoning & orchestration" },
   { id: "baidu/ernie-5.5-flash-preview:free", label: "ERNIE 5.5 Flash Preview (Free) — Chat & planning" },
 ] as const;
 

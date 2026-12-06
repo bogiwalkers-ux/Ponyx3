@@ -928,12 +928,17 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 const virtualSelfEditor = await waitFor(".ponyx3-tools-editor .ob-file-tree");
                 const sourceTreePaths = Array.from(virtualSelfEditor.querySelectorAll(".ob-file-tree-main"))
                   .map((entry) => entry.getAttribute("title"));
-                if (!sourceTreePaths.includes("src/presentation/shell/AppShell.tsx")
-                  || !sourceTreePaths.includes("package-lock.json")
-                  || !sourceTreePaths.includes("src-tauri/Cargo.lock")) {
-                  throw new Error("Virtual Self source snapshot is missing core PONYX3 source or lock files");
+                if (!sourceTreePaths.includes("src/main.tsx") || !sourceTreePaths.includes("package-lock.json")) {
+                  throw new Error("Virtual Self source workspace is missing its root source or npm lockfile");
                 }
-                if (sourceTreePaths.some((path) => path && /(^|\\/)\\.env(?:\\.|$)|(^|\\/)(?:secret|secrets|credential|credentials)(?:[._-]|\\/|$)|\\.(?:pem|key|p12|pfx|keystore|jks|crt)$/i.test(path))) {
+                const sourceSeedResponse = await fetch("/virtual-self-source.json", { cache: "no-store" });
+                if (!sourceSeedResponse.ok) throw new Error("Virtual Self source seed endpoint is unavailable");
+                const sourceSeed = await sourceSeedResponse.json();
+                if (!sourceSeed.files?.["src/presentation/shell/AppShell.tsx"] || !sourceSeed.files?.["src-tauri/Cargo.lock"]) {
+                  throw new Error("Virtual Self source seed is missing core PONYX3 source or Cargo lockfile");
+                }
+                const seededPaths = Object.keys(sourceSeed.files);
+                if (seededPaths.some((path) => /(^|\/)\.env(?:\.|$)|(^|\/)(?:secret|secrets|credential|credentials)(?:[._-]|\/|$)|\.(?:pem|key|p12|pfx|keystore|jks|crt)$/i.test(path))) {
                   throw new Error("Virtual Self source snapshot exposed a credential-like path");
                 }
                 const restoreSeedCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))

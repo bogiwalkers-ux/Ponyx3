@@ -95,7 +95,8 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                       });
                     }}
                   >
-                    <option value="openai-compatible">OpenRouter (manual)</option>\n                    <option value="vercel-gateway">Vercel AI Gateway</option>
+                    <option value="openai-compatible">OpenRouter (manual)</option>
+                    <option value="vercel-gateway">Vercel AI Gateway</option>
                     <option value="openai">OpenAI</option>
                     <option value="anthropic">Anthropic</option>
                     <option value="google">Google Gemini (default)</option>

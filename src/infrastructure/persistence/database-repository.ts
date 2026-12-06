@@ -26,7 +26,6 @@ export class AppDatabaseRepository {
         const committed = await this.storage.get(DATABASE_STORAGE_KEY);
         const verified = committed === null ? null : parseCurrentDatabase(committed);
         if (committed === serialized && verified?.ok) return ok(undefined);
-        if (verified?.ok) return ok(undefined);
         await new Promise((resolve) => setTimeout(resolve, 40 * (attempt + 1)));
       }
       return err({

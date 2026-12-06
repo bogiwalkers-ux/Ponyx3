@@ -287,6 +287,88 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!(reopenedEditor instanceof HTMLElement) || !reopenedEditor.textContent?.includes("PONYX3 persisted edit")) {
               throw new Error("Manual CodeMirror edit was not retained after closing and reopening the editor");
             }
+            // Exercise file creation and deletion through the Tools editor UI.
+            const newFileButton = document.querySelector('.ob-file-tree-header button[aria-label]');
+            if (!(newFileButton instanceof HTMLButtonElement)) throw new Error("Files & Code Editor new-file action is missing");
+            newFileButton.click();
+            const createInput = document.querySelector(".ob-file-tree-row.is-creating input");
+            if (!(createInput instanceof HTMLInputElement)) throw new Error("New-file name input did not open");
+            const setInputValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+            setInputValue?.call(createInput, "pony-tools-created.txt");
+            createInput.dispatchEvent(new Event("input", { bubbles: true }));
+            const confirmCreate = document.querySelector(".ob-file-tree-row.is-creating .ob-file-tree-row-actions button:first-child");
+            if (!(confirmCreate instanceof HTMLButtonElement)) throw new Error("New-file confirmation action is missing");
+            confirmCreate.click();
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            let createdFileRow = Array.from(document.querySelectorAll(".ob-file-tree-row"))
+              .find((row) => row.textContent?.includes("pony-tools-created.txt"));
+            if (!createdFileRow) throw new Error("Tools editor failed to create a project file");
+            window.confirm = () => true;
+            const deleteCreatedFile = createdFileRow.querySelector(".ob-file-tree-row-actions button");
+            if (!(deleteCreatedFile instanceof HTMLButtonElement)) throw new Error("Created file delete action is missing");
+            deleteCreatedFile.click();
+            await new Promise((resolve) => setTimeout(resolve, 350));
+            if (Array.from(document.querySelectorAll(".ob-file-tree-row")).some((row) => row.textContent?.includes("pony-tools-created.txt"))) {
+              throw new Error("Tools editor failed to delete the created project file");
+            }
+
+            // Console & Runtime must open the Preview tab with the console expanded.
+            toolsNav.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            const consoleCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
+              .find((button) => button.textContent?.includes("Console & Runtime"));
+            if (!(consoleCard instanceof HTMLButtonElement) || consoleCard.disabled) throw new Error("Console & Runtime tool is unavailable for an imported project");
+            consoleCard.click();
+            await new Promise((resolve) => setTimeout(resolve, 900));
+            if (!document.querySelector(".ponyx3-workspace-panel.is-visible .ob-preview-console.is-open")) {
+              throw new Error("Console & Runtime did not open the Preview console");
+            }
+
+            // Export Project must trigger a non-empty ZIP download.
+            toolsNav.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            let exportedBlob = null;
+            let exportedFilename = "";
+            const originalCreateObjectURL = URL.createObjectURL.bind(URL);
+            const originalAnchorClick = HTMLAnchorElement.prototype.click;
+            URL.createObjectURL = (blob) => {
+              exportedBlob = blob;
+              return originalCreateObjectURL(blob);
+            };
+            HTMLAnchorElement.prototype.click = function () {
+              if (this.download) exportedFilename = this.download;
+              return originalAnchorClick.call(this);
+            };
+            try {
+              const exportCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
+                .find((button) => button.textContent?.includes("Export Project"));
+              if (!(exportCard instanceof HTMLButtonElement) || exportCard.disabled) throw new Error("Export Project tool is unavailable for an imported project");
+              exportCard.click();
+              for (let attempt = 0; attempt < 40 && (!exportedBlob || !exportedFilename); attempt += 1) {
+                await new Promise((resolve) => setTimeout(resolve, 100));
+              }
+            } finally {
+              URL.createObjectURL = originalCreateObjectURL;
+              HTMLAnchorElement.prototype.click = originalAnchorClick;
+            }
+            if (!(exportedBlob instanceof Blob) || exportedBlob.size <= 0 || exportedBlob.type !== "application/zip" || !exportedFilename.endsWith(".zip")) {
+              throw new Error("Export Project did not produce a non-empty ZIP download");
+            }
+
+            // AI Repair without credentials must request API setup, never report a fake success.
+            const repairCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
+              .find((button) => button.textContent?.includes("AI Repair"));
+            if (!(repairCard instanceof HTMLButtonElement) || repairCard.disabled) throw new Error("AI Repair tool is unavailable for an imported project");
+            repairCard.click();
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            const repairSettings = document.querySelector(".ob-settings");
+            const repairKeyStatus = repairSettings?.querySelector('[role="status"]');
+            if (!repairSettings || !repairKeyStatus?.textContent?.includes("API key belum diisi")) {
+              throw new Error("AI Repair without an API key did not request provider setup");
+            }
+            repairSettings.querySelector("header .ob-icon-button")?.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+
             const logsCard = Array.from(document.querySelectorAll(".ponyx3-tool-card")).find((button) => button.textContent?.includes("Logs & Diagnostics"));
             logsCard?.click();
             await new Promise((resolve) => setTimeout(resolve, 100));

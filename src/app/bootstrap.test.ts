@@ -44,6 +44,38 @@ describe("application bootstrap", () => {
     expect(second.session.snapshot().migratedAt).toBe(100);
   });
 
+  it("prevents a session bootstrapped in another tab from overwriting a newer database", async () => {
+    const persistence = stores();
+    const dependencies = {
+      stores: persistence,
+      ids: new SequentialIdGenerator(),
+      clock: new FixedClock(100),
+    };
+    const [firstTab, secondTab] = await Promise.all([
+      bootstrapApplication(dependencies),
+      bootstrapApplication(dependencies),
+    ]);
+
+    const firstCreated = await firstTab.session.createConversation({ title: "First tab" });
+    expect(firstCreated.ok).toBe(true);
+    const secondCreated = await secondTab.session.createConversation({ title: "Stale second tab" });
+    expect(secondCreated).toMatchObject({
+      ok: false,
+      error: {
+        code: "persistence-error",
+        message: "Database changed in another tab. Reload the latest project data before saving again.",
+      },
+    });
+    expect(Object.values(secondTab.session.snapshot().conversations)).toHaveLength(0);
+
+    const reopened = await bootstrapApplication({
+      ...dependencies,
+      ids: new SequentialIdGenerator(),
+    });
+    expect(Object.values(reopened.session.snapshot().conversations)).toHaveLength(1);
+    expect(Object.values(reopened.session.snapshot().conversations)[0].conversation.title).toBe("First tab");
+  });
+
   it("surfaces a recoverable error and leaves corrupt legacy data untouched", async () => {
     const legacyConversationsKey = "open-vibe-coding-conversations";
     const legacy = new InMemoryKeyValueStorage({

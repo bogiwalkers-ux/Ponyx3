@@ -48,6 +48,7 @@ export type WorkspaceErrorCode =
   | "empty-patches"
   | "empty-search"
   | "patch-not-found"
+  | "patch-ambiguous"
   | "recursive-move";
 
 export interface WorkspaceError {

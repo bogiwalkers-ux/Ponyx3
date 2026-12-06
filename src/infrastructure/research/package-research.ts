@@ -41,7 +41,7 @@ export class PackageResearchAdapter implements PackageResearchPort {
     packageName: string,
     signal: AbortSignal,
   ): Promise<Result<PackageDetail, ResearchError>> {
-    if (!/^(?:@[a-z0-9._~-]+\/)?[a-z0-9._~-]+$/i.test(packageName)) {
+    if (!isValidPackageName(packageName)) {
       return err({ code: "invalid-input", message: "Invalid npm package name" });
     }
     const response = await this.cachedJson<RecordValue>(

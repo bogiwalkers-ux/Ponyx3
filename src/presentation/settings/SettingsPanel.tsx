@@ -154,7 +154,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                 {settings.ai.apiType === "vercel-gateway" ? (
                   <p className="ob-help">Request Vercel AI Gateway pada mode Vite lokal diteruskan melalui proxy same-origin PONYX3 untuk menghindari kegagalan CORS. API key tetap tersimpan di penyimpanan browser dan digunakan sebagai header autentikasi; jangan gunakan konfigurasi ini sebagai penyimpanan rahasia untuk deployment publik.</p>
                 ) : settings.ai.apiType === "openai-compatible" ? (
-                  <p className="ob-help">OpenRouter memakai endpoint https://openrouter.ai/api/v1. Nemotron 3.5 Lightning direkomendasikan untuk Build dan eksekusi agent; ERNIE 5.5 Flash Preview untuk Chat dan perencanaan. Varian :free memiliki batas penggunaan dan ketersediaan yang dapat berubah. API key disimpan di penyimpanan browser PONYX3, bukan di GitHub atau environment hosting.</p>
+                  <p className="ob-help">OpenRouter memakai endpoint https://openrouter.ai/api/v1. Nemotron 3.5 Lightning direkomendasikan untuk Build yang lebih ringan; Nemotron 3 Ultra untuk reasoning dan orkestrasi agent yang lebih kompleks; ERNIE 5.5 Flash Preview untuk Chat dan perencanaan. Nemotron 3 Ultra mendukung tool calling tetapi tidak memaksakan format JSON terstruktur. Varian :free memiliki batas penggunaan dan ketersediaan yang dapat berubah. API key disimpan di penyimpanan browser PONYX3, bukan di GitHub atau environment hosting.</p>
                 ) : (
                   <p className="ob-help">Gemini 3.5 Flash-Lite digunakan sebagai default. API key disimpan di penyimpanan browser PONYX3, bukan di environment variable hosting (Netlify/bolt.new).</p>
                 )}

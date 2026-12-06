@@ -111,10 +111,14 @@ function manageDependenciesTool(workspace: ProjectToolPort): AgentTool {
     async execute(input) {
       const packageJson = stringField(input, "package_json");
       if (!packageJson.ok) return packageJson;
+      let parsedPackage: unknown;
       try {
-        JSON.parse(packageJson.value);
+        parsedPackage = JSON.parse(packageJson.value);
       } catch {
         return invalidInput("package_json must contain valid JSON");
+      }
+      if (typeof parsedPackage !== "object" || parsedPackage === null || Array.isArray(parsedPackage)) {
+        return invalidInput("package_json must be a JSON object representing an npm package manifest");
       }
       const result = await workspace.apply([
         { type: "write-file", path: "package.json", content: packageJson.value },

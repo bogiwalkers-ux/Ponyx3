@@ -8,3 +8,11 @@ export function sortSidebarConversations(
     return pinOrder || right.conversation.updatedAt - left.conversation.updatedAt;
   });
 }
+
+export function groupSidebarConversations(conversations: readonly PersistedConversation[]) {
+  const sorted = sortSidebarConversations(conversations);
+  return {
+    active: sorted.filter(({ conversation }) => !conversation.archived),
+    archived: sorted.filter(({ conversation }) => conversation.archived),
+  };
+}

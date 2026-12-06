@@ -27,6 +27,7 @@ const VERSION_PATHS: Readonly<Record<AiProviderType, string>> = {
   openai: "/v1",
   anthropic: "/v1",
   google: "/v1beta",
+  "vercel-gateway": "/v1",
 };
 
 export function resolveProviderBaseUrl(baseUrl: string, type: AiProviderType): string {

@@ -679,7 +679,30 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 if (!document.querySelector(".ob-session.is-active")) {
                   throw new Error("Reset Project deleted the project instead of clearing its workspace");
                 }
-                return "PONYX3 project edit survived reload and Reset Project cleared its workspace";
+
+                // Resetting one project must not damage another imported project.
+                const otherProjectRow = Array.from(document.querySelectorAll(".ob-session"))
+                  .find((row) => row.textContent?.includes("pony-react-smoke"));
+                const otherProjectButton = otherProjectRow?.querySelector(".ob-session-main");
+                if (!(otherProjectButton instanceof HTMLButtonElement)) {
+                  throw new Error("Unrelated React project disappeared after resetting the HTML project");
+                }
+                otherProjectButton.click();
+                await new Promise((resolve) => setTimeout(resolve, 200));
+                buildNav?.click();
+                await new Promise((resolve) => setTimeout(resolve, 150));
+                toolsNav.click();
+                let otherProjectFilesCard = null;
+                for (let attempt = 0; attempt < 60; attempt += 1) {
+                  otherProjectFilesCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
+                    .find((button) => button.textContent?.includes("Files & Code Editor")) ?? null;
+                  if (otherProjectFilesCard instanceof HTMLButtonElement && !otherProjectFilesCard.disabled) break;
+                  await new Promise((resolve) => setTimeout(resolve, 200));
+                }
+                if (!(otherProjectFilesCard instanceof HTMLButtonElement) || otherProjectFilesCard.disabled) {
+                  throw new Error("Reset Project damaged the unrelated React project's workspace");
+                }
+                return "PONYX3 project edit survived reload; Reset cleared only the selected workspace and preserved another project";
               })()`,
               returnByValue: true,
               awaitPromise: true,

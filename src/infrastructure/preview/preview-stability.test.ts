@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canCommitPreviewDocument,
   fingerprintPreviewFiles,
   infraRetryDelayMs,
   PREVIEW_INFRA_MAX_RETRIES,
@@ -13,6 +14,15 @@ describe("preview stability helpers", () => {
     expect(infraRetryDelayMs(1)).toBe(1_600);
     expect(infraRetryDelayMs(2)).toBe(3_200);
     expect(infraRetryDelayMs(3)).toBeNull();
+  });
+
+
+  it("rejects late compiler results after preview timeout or settlement", () => {
+    expect(canCommitPreviewDocument("queued")).toBe(true);
+    expect(canCommitPreviewDocument("compiling")).toBe(true);
+    expect(canCommitPreviewDocument("failed")).toBe(false);
+    expect(canCommitPreviewDocument("ready")).toBe(false);
+    expect(canCommitPreviewDocument(undefined)).toBe(false);
   });
 
   it("fingerprints file maps by path and content", () => {

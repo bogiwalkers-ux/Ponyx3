@@ -45,6 +45,31 @@ describe("PreviewCoordinator", () => {
     expect(coordinator.state(2)).toMatchObject({ status: "queued", logs: [] });
   });
 
+  it("starts a fresh revision epoch after a project reset", async () => {
+    const coordinator = new PreviewCoordinator();
+    coordinator.request({ conversationId: "project-a", revision: 12, reason: "files-changed", restart: false });
+    coordinator.markReady({ conversationId: "project-a", revision: 12 });
+    coordinator.clearConversation("project-a");
+
+    expect(coordinator.state({ conversationId: "project-a", revision: 12 })).toBeNull();
+    coordinator.request({ conversationId: "project-a", revision: 1, reason: "files-changed", restart: false });
+    expect(coordinator.state({ conversationId: "project-a", revision: 1 })).toMatchObject({ status: "queued" });
+    const waiting = coordinator.waitUntilSettled({ conversationId: "project-a", revision: 1 });
+    coordinator.markReady({ conversationId: "project-a", revision: 1 });
+    await expect(waiting).resolves.toMatchObject({ ok: true, value: { revision: 1, status: "ready" } });
+  });
+
+  it("aborts outstanding preview waiters when a project is reset", async () => {
+    const coordinator = new PreviewCoordinator();
+    coordinator.request({ conversationId: "project-a", revision: 4, reason: "files-changed", restart: false });
+    const waiting = coordinator.waitUntilSettled({ conversationId: "project-a", revision: 4 });
+    coordinator.clearConversation("project-a");
+    await expect(waiting).resolves.toMatchObject({
+      ok: false,
+      error: { code: "aborted", revision: 4 },
+    });
+  });
+
   it("retains only the latest 500 console entries for a revision", () => {
     const coordinator = new PreviewCoordinator();
     coordinator.request({ revision: 1, reason: "files-changed", restart: false });

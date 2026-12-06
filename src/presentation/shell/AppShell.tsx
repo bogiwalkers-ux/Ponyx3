@@ -44,6 +44,15 @@ export function AppShell() {
     return () => { window.removeEventListener("error", onError); window.removeEventListener("unhandledrejection", onRejection); if (console.error === onConsoleError) console.error = originalError; if (console.warn === onConsoleWarn) console.warn = originalWarn; };
   }, []);
   useEffect(() => { try { window.localStorage.setItem("ponyx3.logs.v1", JSON.stringify(appLogs.slice(0, 500))); } catch { /* storage may be unavailable */ } }, [appLogs]);
+  useEffect(() => runtime.session.subscribePersistenceConflicts((message) => {
+    addAppLog({
+      level: "error",
+      source: "Database Conflict",
+      message,
+      detail: "A stale tab write was rejected to prevent newer project data from being overwritten.",
+    });
+    window.alert(`PONYX3 mendeteksi perubahan data dari tab lain. Perubahan dari tab ini tidak disimpan agar data terbaru tidak tertimpa. Muat ulang halaman untuk mengambil data terbaru. Detail: ${message}`);
+  }), [runtime.session]);
   const toolsImportInput = useRef<HTMLInputElement>(null);
   const initializationStarted = useRef(false);
 

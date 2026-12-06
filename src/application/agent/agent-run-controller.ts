@@ -18,8 +18,8 @@ import type { LanguageModelPort } from "../ports/language-model";
 
 const CONSOLE_TOOL_NAME = "get_console_logs";
 const DEFAULT_MAX_ITERATIONS = 60;
-/** Each individual model request or tool action gets its own three-minute deadline. */
-export const ACTION_TIMEOUT_MS = 3 * 60 * 1000;
+/** Each individual model request or tool action gets its own five-minute deadline. */
+export const ACTION_TIMEOUT_MS = 5 * 60 * 1000;
 const PROJECT_MUTATION_TOOLS = new Set([
   "init_project",
   "manage_dependencies",
@@ -265,7 +265,7 @@ export class AgentRunController {
           ? "action-timeout"
           : agentErrorCode(error),
         message: error instanceof DOMException && error.name === "TimeoutError"
-          ? "Aksi dihentikan otomatis setelah berjalan selama tiga menit."
+          ? "Aksi dihentikan otomatis setelah berjalan selama lima menit."
           : error instanceof Error ? error.message : "Agent run failed",
         retryable: true,
       };
@@ -423,7 +423,7 @@ function isJsonRecord(value: unknown): value is { readonly [key: string]: unknow
 }
 
 /**
- * Give each individual model request or tool action a fresh three-minute deadline.
+ * Give each individual model request or tool action a fresh five-minute deadline.
  * Providers and tools must honor the signal to stop their underlying work.
  */
 async function withActionDeadline<T>(
@@ -446,7 +446,7 @@ async function withActionDeadline<T>(
   } else {
     parent.addEventListener("abort", onParentAbort, { once: true });
     timer = setTimeout(
-      () => abort(new DOMException("The action timed out after three minutes.", "TimeoutError")),
+      () => abort(new DOMException("The action timed out after five minutes.", "TimeoutError")),
       ACTION_TIMEOUT_MS,
     );
   }

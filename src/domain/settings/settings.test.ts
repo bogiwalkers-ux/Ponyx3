@@ -17,6 +17,22 @@ describe("settings domain", () => {
     expect(DEFAULT_SETTINGS.system.theme).toBe("dark");
   });
 
+  it("upgrades the empty legacy OpenRouter sentinel to Gemini without overriding manual provider settings", () => {
+    expect(normalizeSettings({
+      ...DEFAULT_SETTINGS,
+      ai: { apiType: "openai-compatible", apiKey: "", apiBaseUrl: "", model: "" },
+    }).ai).toEqual(DEFAULT_SETTINGS.ai);
+
+    expect(normalizeSettings({
+      ...DEFAULT_SETTINGS,
+      ai: { apiType: "openai-compatible", apiKey: "", apiBaseUrl: "https://openrouter.ai/api/v1", model: "" },
+    }).ai).toMatchObject({ apiType: "openai-compatible", apiBaseUrl: "https://openrouter.ai/api/v1" });
+  });
+
+  it("preserves the Vercel AI Gateway provider and selected model", () => {
+    expect(normalizeSettings({ ...DEFAULT_SETTINGS, ai: { apiType: "vercel-gateway", apiKey: "gateway-key", apiBaseUrl: "https://ai-gateway.vercel.sh/v1", model: "nvidia/nemotron-3.5-lightning-free" } }).ai).toMatchObject({ apiType: "vercel-gateway", model: "nvidia/nemotron-3.5-lightning-free" });
+  });
+
   it("normalizes URLs and credentials at the domain boundary", () => {
     const settings = {
       ...DEFAULT_SETTINGS,

@@ -7,7 +7,7 @@ import {
 import { hasBrowserPreviewEntry } from "@/domain/project";
 import { binaryAssetDataUrl, isBinaryAsset } from "@/infrastructure/project/read-project-archive";
 import type { PersistedConversation } from "@/infrastructure/persistence";
-import type { PreviewElementPromptRequest, PreviewElementSelection, PreviewRevisionState } from "@/application/preview";
+import { PreviewCoordinator, type PreviewElementPromptRequest, type PreviewElementSelection, type PreviewRevisionState } from "@/application/preview";
 import {
   enrichPreviewFilesForTemplate,
   findPackageJsonError,
@@ -41,6 +41,40 @@ type FileTreeNode = {
   readonly type: "file" | "directory";
   readonly children: readonly FileTreeNode[];
 };
+
+function DeviceViewport({ device, children }: { readonly device: Device; readonly children: ReactNode }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [hostSize, setHostSize] = useState({ width: 0, height: 0 });
+  const virtualWidth = device === "desktop" ? 1280 : device === "tablet" ? 768 : 390;
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      setHostSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  const scale = hostSize.width > 0 && hostSize.height > 0
+    ? Math.min(1, hostSize.width / virtualWidth)
+    : 1;
+  const stageStyle: CSSProperties = {
+    width: virtualWidth,
+    height: hostSize.height > 0 ? hostSize.height / scale : "100%",
+    transform: `scale(${scale})`,
+  };
+
+  return (
+    <div ref={hostRef} className="ob-device-viewport" data-device={device}>
+      <div className="ob-device-stage" style={stageStyle}>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export function WorkspacePanel({
   active,
@@ -82,7 +116,9 @@ export function WorkspacePanel({
   const [createName, setCreateName] = useState("");
   const [previewState, setPreviewState] = useState<PreviewRevisionState | null>(null);
   const [unsupportedLocalProject, setUnsupportedLocalProject] = useState<string | null>(null);
-  const preview = services?.preview;
+  // Preview is a local project capability; keep its coordinator available even when AI services are not configured.
+  const fallbackPreview = useMemo(() => new PreviewCoordinator(), []);
+  const preview = services?.preview ?? fallbackPreview;
   const conversationId = conversation.conversation.id;
   const agent = services?.agent;
   const subscribeToAgentActivity = useCallback(
@@ -249,7 +285,7 @@ export function WorkspacePanel({
     preview.markFailed({ conversationId, revision }, packageError);
   }, [active, conversationId, packageError, preview, revision]);
 
-  if (!services || !preview) return <div className="ob-center">{t.workspace.configureProvider}</div>;
+  // Project preview and file editing are local operations; neither should require AI credentials.
   const fileTree = (
     <FileTree
       files={conversation.project.files}
@@ -308,7 +344,7 @@ export function WorkspacePanel({
   const frameEvents = {
     conversationId,
     revision,
-    coordinator: preview,
+    coordinator: preview!,
     selectMode: active && mode === "preview" && selectMode,
     elementPromptLabels,
     onElementSelected: handleElementSelected,
@@ -361,9 +397,11 @@ export function WorkspacePanel({
                 </button>
               </>
             ) : null}
-            <button className="is-icon" onClick={() => void services.projectArchive.download({ title: conversation.conversation.title, files: conversation.project.files })} aria-label={t.workspace.download} title={t.workspace.download}>
-              <Icon name="download" size={15} />
-            </button>
+            {services ? (
+              <button className="is-icon" onClick={() => void services.projectArchive.download({ title: conversation.conversation.title, files: conversation.project.files })} aria-label={t.workspace.download} title={t.workspace.download}>
+                <Icon name="download" size={15} />
+              </button>
+            ) : null}
           </div>
         </div>
       </header> : null}
@@ -382,9 +420,11 @@ export function WorkspacePanel({
               <>
                 {useLocalPreview ? (
                   <Suspense fallback={null}>
-                    {renderPreview(
-                      <LocalPreview {...frameEvents} files={files} onUnsupported={useSandpackPreview} />,
-                    )}
+                    <DeviceViewport device={device}>
+                      {renderPreview(
+                        <LocalPreview {...frameEvents} files={files} onUnsupported={useSandpackPreview} />,
+                      )}
+                    </DeviceViewport>
                   </Suspense>
                 ) : (
                   <SandpackErrorBoundary
@@ -410,16 +450,18 @@ export function WorkspacePanel({
                       files={previewFiles}
                       activeFile={activeFile.startsWith("/") ? activeFile : `/${activeFile}`}
                     >
-                      <SandpackLayout>
-                        {renderPreview(
-                          <SandpackPreview
-                            showNavigator
-                            showOpenInCodeSandbox={false}
-                            showSandpackErrorOverlay={!agentWriting}
-                          />,
-                          <SandpackConsole showSyntaxError />,
-                        )}
-                      </SandpackLayout>
+                      <DeviceViewport device={device}>
+                        <SandpackLayout>
+                          {renderPreview(
+                            <SandpackPreview
+                              showNavigator
+                              showOpenInCodeSandbox={false}
+                              showSandpackErrorOverlay={!agentWriting}
+                            />,
+                            <SandpackConsole showSyntaxError />,
+                          )}
+                        </SandpackLayout>
+                      </DeviceViewport>
                     </SandpackRuntime>
                   </SandpackErrorBoundary>
                 )}

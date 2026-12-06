@@ -8,7 +8,13 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(() => {
   return {
     base: process.env.VITE_BASE_PATH ?? "/",
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      // Sandpack's worker/preview runtime can replace the React Refresh globals.
+      // This hook-only bridge has no JSX, so keep it out of Fast Refresh to
+      // prevent a later lazy import from throwing "can't detect preamble".
+      react({ exclude: /SandpackBridge\.tsx$/ }),
+      tailwindcss(),
+    ],
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),
@@ -34,15 +40,22 @@ export default defineConfig(() => {
         },
       },
     },
-    // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
-    //
-    // 1. prevent Vite from obscuring rust errors
-    clearScreen: false,
-    // 2. tauri expects a fixed port, fail if that port is not available
+    // Vite dev proxy: browser requests stay same-origin, while Vite forwards
+    // them to Vercel AI Gateway and preserves the Authorization header.
+    // This applies to local Vite development, not static production hosting.
     server: {
       port: 8080,
       strictPort: false,
       host: host || "0.0.0.0",
+      allowedHosts: [".free.pinggy.net", ".run.pinggy-free.link"],
+      proxy: {
+        "/api/vercel-gateway": {
+          target: "https://ai-gateway.vercel.sh",
+          changeOrigin: true,
+          secure: true,
+          rewrite: (requestPath) => requestPath.replace(/^\/api\/vercel-gateway/, ""),
+        },
+      },
       hmr: host
         ? {
             protocol: "ws",
@@ -51,7 +64,6 @@ export default defineConfig(() => {
           }
         : undefined,
       watch: {
-        // 3. tell Vite to ignore watching `src-tauri`
         ignored: ["**/src-tauri/**"],
       },
     },

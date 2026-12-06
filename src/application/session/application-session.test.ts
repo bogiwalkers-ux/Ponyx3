@@ -48,6 +48,44 @@ describe("ApplicationSession", () => {
     });
   });
 
+  it("resets one conversation's files, messages, and project history without deleting the project", async () => {
+    const session = new ApplicationSession(
+      createEmptyDatabase(1),
+      new AppDatabaseRepository(new InMemoryKeyValueStorage()),
+      new SequentialIdGenerator(),
+      new FixedClock(200),
+    );
+    const created = await session.createConversation({ title: "Project A" });
+    if (!created.ok) throw new Error("create failed");
+    const id = created.value;
+    const message = {
+      id: "message-1" as MessageId,
+      role: "user" as const,
+      createdAt: 100,
+      content: [{ type: "text" as const, text: "Build a site" }],
+    };
+    await session.appendConversationMessages(id, [message]);
+    await session.applyProjectOperations(id, [
+      { type: "write-file", path: "index.html", content: "<h1>Result</h1>" },
+    ]);
+
+    expect(await session.resetConversation(id)).toEqual({ ok: true, value: undefined });
+    const reset = session.snapshot().conversations[id];
+    expect(reset.conversation).toMatchObject({
+      id,
+      title: "Project A",
+      messages: [],
+      projectRevision: 0,
+    });
+    expect(reset.project).toEqual({
+      revision: 0,
+      files: {},
+      directories: [],
+      initialized: false,
+    });
+    expect(session.snapshot().snapshots[id]).toEqual([]);
+  });
+
   it("keeps conversation and snapshot deletion in one commit", async () => {
     const session = new ApplicationSession(
       createEmptyDatabase(1),

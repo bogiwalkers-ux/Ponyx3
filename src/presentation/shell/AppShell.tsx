@@ -19,6 +19,7 @@ type MainTab = "build" | "chat" | "tools" | "preview" | "logs";
 export function AppShell() {
   const { database, runtime, services } = useApplication();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia("(max-width: 900px)").matches);
   const [selectedElements, setSelectedElements] = useState<Readonly<Record<ConversationId, PreviewElementSelection | null>>>({});
   const [elementPromptRequest, setElementPromptRequest] = useState<PreviewElementPromptRequest | null>(null);
@@ -134,15 +135,57 @@ export function AppShell() {
 
   const chatConversation = chatId ? database.conversations[chatId] : null;
   const buildConversation = buildId ? database.conversations[buildId] : null;
+  const resetCurrentProject = async () => {
+    if (!buildId || !window.confirm("Reset project ini? Semua file/hasil Build, log, riwayat chat, dan riwayat Build akan dihapus. Tindakan ini tidak bisa dibatalkan.")) return;
+    setProjectMenuOpen(false);
+    const buildReset = await runtime.session.resetConversation(buildId);
+    if (!buildReset.ok) {
+      window.alert(`Reset project gagal: ${buildReset.error.message}`);
+      return;
+    }
+    if (chatId && database.conversations[chatId]) {
+      const chatReset = await runtime.session.resetConversation(chatId);
+      if (!chatReset.ok) {
+        window.alert(`Project sudah di-reset, tetapi riwayat Chat gagal dihapus: ${chatReset.error.message}`);
+        return;
+      }
+    }
+    setAppLogs([]);
+    window.localStorage.removeItem("ponyx3.logs.v1");
+    setSelectedElements((current) => ({ ...current, [buildId]: null }));
+    setElementPromptRequest(null);
+    setOpenRuntimeConsole(false);
+    setToolsEditorOpen(false);
+    setTab("build");
+  };
+
 
   const sendIdeaToBuild = async (idea: string) => {
     if (!idea.trim()) return;
     if (!buildId || !services) { setSettingsOpen(true); return; }
     setTab("build");
     addAppLog({ level: "info", source: "Chat → Build", message: "Ide dikirim ke Build Agent." });
-    await runtime.session.switchConversation(buildId);
-    const result = await services.agent.run(buildId, [{ type: "text", text: idea }]);
-    if (!result.ok) addAppLog({ level: "error", source: "Build Agent", message: result.error.message, detail: JSON.stringify(result.error) });
+    try {
+      const switched = await runtime.session.switchConversation(buildId);
+      if (!switched.ok) {
+        addAppLog({ level: "error", source: "Chat → Build", message: switched.error.message });
+        return;
+      }
+      const run = services.agent.isRunning(buildId)
+        ? services.agent.interruptAndRun.bind(services.agent)
+        : services.agent.run.bind(services.agent);
+      const result = await run(buildId, [{ type: "text", text: idea }]);
+      if (!result.ok) {
+        addAppLog({ level: "error", source: "Build Agent", message: result.error.message, detail: JSON.stringify(result.error) });
+      }
+    } catch (error) {
+      addAppLog({
+        level: "error",
+        source: "Chat → Build",
+        message: error instanceof Error ? error.message : String(error),
+        detail: error instanceof Error ? error.stack : undefined,
+      });
+    }
   };
 
   const tabs: { id: MainTab; label: string; icon: IconName }[] = [
@@ -173,6 +216,15 @@ export function AppShell() {
           </div>
           <div className="ponyx3-top-actions">
             <button type="button" className="ob-icon-button" onClick={() => setSettingsOpen(true)} aria-label="Settings"><Icon name="settings" size={17} /></button>
+            <details className="ponyx3-project-actions" open={projectMenuOpen} onToggle={(event) => setProjectMenuOpen(event.currentTarget.open)}>
+              <summary className="ob-icon-button" aria-label="Project actions" title="Project actions"><Icon name="more" size={18} /></summary>
+              <div className="ponyx3-project-actions-menu">
+                <button type="button" className="is-danger" disabled={!buildConversation || !bootstrapped} onClick={() => void resetCurrentProject()}>
+                  <Icon name="refresh" size={16} />
+                  <span>Reset Project</span>
+                </button>
+              </div>
+            </details>
           </div>
         </header>
         <section className={`ponyx3-panel ponyx3-chat-panel ${tab === "build" ? "is-visible" : "is-hidden"}`}>
@@ -202,7 +254,10 @@ export function AppShell() {
               if (!buildId || !services) { setSettingsOpen(true); return; }
               setTab("build");
               addAppLog({ level: "info", source: "AI Repair", message: "Audit dan perbaikan project dimulai." });
-              void services.agent.run(buildId, [{ type: "text", text: "Audit project ini secara menyeluruh. Periksa struktur file, package.json, konfigurasi build, error TypeScript/JavaScript, dan penyebab Preview gagal. Jangan menghapus atau menulis ulang project secara keseluruhan. Perbaiki hanya masalah yang terbukti, pertahankan fitur dan desain yang ada, lalu laporkan file yang diubah serta hasil pemeriksaan." }]).then((result) => {
+              const run = services.agent.isRunning(buildId)
+                ? services.agent.interruptAndRun.bind(services.agent)
+                : services.agent.run.bind(services.agent);
+              void run(buildId, [{ type: "text", text: "Audit project ini secara menyeluruh. Periksa struktur file, package.json, konfigurasi build, error TypeScript/JavaScript, dan penyebab Preview gagal. Jangan menghapus atau menulis ulang project secara keseluruhan. Perbaiki hanya masalah yang terbukti, pertahankan fitur dan desain yang ada, lalu laporkan file yang diubah serta hasil pemeriksaan." }]).then((result) => {
                 if (!result.ok) addAppLog({ level: "error", source: "AI Repair", message: result.error.message, detail: JSON.stringify(result.error) });
                 else addAppLog({ level: "info", source: "AI Repair", message: "Audit/perbaikan selesai. Periksa hasil dan Preview." });
               }).catch((error: unknown) => addAppLog({ level: "error", source: "AI Repair", message: error instanceof Error ? error.message : String(error), detail: error instanceof Error ? error.stack : undefined }));

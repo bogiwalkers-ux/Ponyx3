@@ -17,6 +17,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
   const [settings, setSettings] = useState<AppSettings>(database.settings);
   const [tab, setTab] = useState<"model" | "research" | "appearance" | "memory">("model");
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const t = dictionary(resolveLanguage(settings.system.language));
 
   useEffect(() => {
@@ -33,11 +34,19 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
   async function save(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
-    const result = await runtime.session.updateSettings(settings);
-    setSaving(false);
-    if (result.ok) {
+    setSaveError(null);
+    try {
+      const result = await runtime.session.updateSettings(settings);
+      if (!result.ok) {
+        setSaveError(result.error.message);
+        return;
+      }
       refreshServices();
       onClose();
+    } catch {
+      setSaveError("Pengaturan gagal disimpan. Coba lagi.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -62,26 +71,33 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                     onChange={(event) => {
                       const nextProvider = event.target.value as ProviderType;
                       const switchingToOpenRouter = nextProvider === "openai-compatible";
+                      const switchingToVercelGateway = nextProvider === "vercel-gateway";
                       setSettings({
                         ...settings,
                         ai: {
                           ...settings.ai,
                           apiType: nextProvider,
-                          apiBaseUrl: switchingToOpenRouter
-                            ? "https://openrouter.ai/api/v1"
-                            : nextProvider === "google"
-                              ? "https://generativelanguage.googleapis.com/v1beta"
-                              : settings.ai.apiBaseUrl,
-                          model: switchingToOpenRouter
-                            ? ""
-                            : nextProvider === "google"
-                              ? "gemini-3.5-flash-lite"
-                              : settings.ai.model,
+                          apiKey: nextProvider === settings.ai.apiType ? settings.ai.apiKey : "",
+                          apiBaseUrl: switchingToVercelGateway
+                            ? `${window.location.origin}/api/vercel-gateway/v1`
+                            : switchingToOpenRouter
+                              ? "https://openrouter.ai/api/v1"
+                              : nextProvider === "google"
+                                ? "https://generativelanguage.googleapis.com/v1beta"
+                                : settings.ai.apiBaseUrl,
+                          model: switchingToVercelGateway
+                            ? "alibaba/qwen4-35b-a3b"
+                            : switchingToOpenRouter
+                              ? ""
+                              : nextProvider === "google"
+                                ? "gemini-3.5-flash-lite"
+                                : settings.ai.model,
                         },
                       });
                     }}
                   >
                     <option value="openai-compatible">OpenRouter (manual)</option>
+                    <option value="vercel-gateway">Vercel AI Gateway</option>
                     <option value="openai">OpenAI</option>
                     <option value="anthropic">Anthropic</option>
                     <option value="google">Google Gemini (default)</option>
@@ -93,10 +109,26 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                 <Field label={t.settings.apiKey}>
                   <input type="password" autoComplete="off" value={settings.ai.apiKey} onChange={(event) => setSettings({ ...settings, ai: { ...settings.ai, apiKey: event.target.value } })} />
                 </Field>
+                <p className="ob-help" role="status">
+                  {settings.ai.apiKey.trim()
+                    ? "API key terisi di pengaturan PONYX3."
+                    : "API key belum diisi. Masukkan di sini, bukan di Replit atau GitHub."}
+                </p>
                 <Field label={t.settings.model}>
-                  <input value={settings.ai.model} onChange={(event) => setSettings({ ...settings, ai: { ...settings.ai, model: event.target.value } })} placeholder={settings.ai.apiType === "google" ? "gemini-3.5-flash-lite" : "Masukkan ID model OpenRouter"} />
+                  {settings.ai.apiType === "vercel-gateway" ? (
+                    <select value={settings.ai.model} onChange={(event) => setSettings({ ...settings, ai: { ...settings.ai, model: event.target.value } })}>
+                      <option value="alibaba/qwen4-35b-a3b">Alibaba Qwen4 35B A3B</option>
+                      <option value="nvidia/nemotron-3.5-lightning-free">NVIDIA Nemotron 3.5 Lightning (Free)</option>
+                    </select>
+                  ) : (
+                    <input value={settings.ai.model} onChange={(event) => setSettings({ ...settings, ai: { ...settings.ai, model: event.target.value } })} placeholder={settings.ai.apiType === "google" ? "gemini-3.5-flash-lite" : "Masukkan ID model"} />
+                  )}
                 </Field>
-                <p className="ob-help">Gemini 3.5 Flash-Lite digunakan sebagai default. OpenRouter hanya aktif setelah dipilih manual di sini; setelah itu masukkan API key dan ID model OpenRouter yang ingin digunakan. API key disimpan di penyimpanan browser PONYX3, bukan di environment variable hosting (Netlify/bolt.new).</p>
+                {settings.ai.apiType === "vercel-gateway" ? (
+                  <p className="ob-help">Request Vercel AI Gateway pada mode Vite lokal diteruskan melalui proxy same-origin PONYX3 untuk menghindari kegagalan CORS. API key tetap tersimpan di penyimpanan browser dan digunakan sebagai header autentikasi; jangan gunakan konfigurasi ini sebagai penyimpanan rahasia untuk deployment publik.</p>
+                ) : (
+                  <p className="ob-help">Gemini 3.5 Flash-Lite digunakan sebagai default. OpenRouter hanya aktif setelah dipilih manual di sini; setelah itu masukkan API key dan ID model yang ingin digunakan. API key disimpan di penyimpanan browser PONYX3, bukan di environment variable hosting (Netlify/bolt.new).</p>
+                )}
               </>
             ) : null}
             {tab === "research" ? (
@@ -137,6 +169,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
             ) : null}
           </section>
         </div>
+        {saveError ? <p className="ob-help" role="alert">{saveError}</p> : null}
         <footer><button type="button" className="ob-secondary-button" onClick={onClose}>{t.settings.cancel}</button><button className="ob-primary-button" disabled={saving}>{saving ? t.settings.saving : t.settings.save}</button></footer>
       </form>
     </div>

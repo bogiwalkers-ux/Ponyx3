@@ -144,6 +144,21 @@ describe("legacy database migration", () => {
     expect(result.value.snapshots["conv-1" as never][0].messageId).toBe(assistant.id);
   });
 
+  it("defaults missing legacy AI settings to Gemini Flash-Lite", () => {
+    const result = migrateLegacyPayloads(
+      { settings: envelope({}), conversations: null, snapshots: null, memories: null },
+      new SequentialIdGenerator(),
+      new FixedClock(1000),
+    );
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.value.settings.ai).toEqual({
+      apiType: "google",
+      apiKey: "",
+      apiBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
+      model: "gemini-3.5-flash-lite",
+    });
+  });
+
   it("returns a source-specific error for corrupted data", () => {
     const result = migrateLegacyPayloads(
       { ...completeFixture(), snapshots: "{bad-json" },

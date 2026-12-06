@@ -76,4 +76,13 @@ describe("importing a project archive", () => {
     expect(file.size).toBeLessThan(100_000);
     await expect(readProjectArchive(file)).rejects.toMatchObject({ code: "tooLarge" });
   });
+
+  it("enforces the decompressed size limit across multiple entries", async () => {
+    const zip = new JSZip()
+      .file("first.txt", "a".repeat(9 * 1024 * 1024))
+      .file("second.txt", "b".repeat(9 * 1024 * 1024));
+    const file = await zipFile(zip);
+    expect(file.size).toBeLessThan(100_000);
+    await expect(readProjectArchive(file)).rejects.toMatchObject({ code: "tooLarge" });
+  });
 });

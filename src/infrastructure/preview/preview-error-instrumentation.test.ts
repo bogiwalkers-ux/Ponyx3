@@ -17,6 +17,11 @@ describe("preview error instrumentation", () => {
     expect(script).toContain("shouldReportConsoleError");
     expect(script).toContain("occurred in the <");
     expect(script).toContain("postMessage");
+    expect(script).toContain("Could not load preview resource");
+    expect(script).toContain("target.currentSrc || target.src || target.href");
+    expect(script).toContain("resource-response");
+    expect(script).toContain("Preview resource returned HTTP ");
+    expect(script).toContain("response.text()).slice(0, 1600)");
     expect(script).not.toContain("window.onerror");
     expect(script).not.toContain("preventDefault");
   });

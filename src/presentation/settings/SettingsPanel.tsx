@@ -97,14 +97,20 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                               ? "https://openrouter.ai/api/v1"
                               : nextProvider === "google"
                                 ? "https://generativelanguage.googleapis.com/v1beta"
-                                : settings.ai.apiBaseUrl,
+                                : nextProvider === "openai"
+                                  ? "https://api.openai.com/v1"
+                                  : nextProvider === "anthropic"
+                                    ? "https://api.anthropic.com/v1"
+                                    : settings.ai.apiBaseUrl,
                           model: switchingToVercelGateway
                             ? "alibaba/qwen4-35b-a3b"
                             : switchingToOpenRouter
                               ? "nvidia/nemotron-3.5-lightning:free"
                               : nextProvider === "google"
                                 ? "gemini-3.5-flash-lite"
-                                : settings.ai.model,
+                                : nextProvider === "openai" || nextProvider === "anthropic"
+                                  ? ""
+                                  : settings.ai.model,
                         },
                       });
                     }}

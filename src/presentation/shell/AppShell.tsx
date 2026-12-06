@@ -9,6 +9,7 @@ import { SettingsPanel } from "../settings/SettingsPanel";
 import { Icon, type IconName } from "../icons";
 import { readProjectArchive, ProjectArchiveImportError } from "@/infrastructure/project/read-project-archive";
 import { BrowserProjectArchive } from "@/infrastructure/project/BrowserProjectArchive";
+import { loadVirtualSelfSource } from "@/infrastructure/project/virtual-self-source";
 import { LogPanel, type AppLogEntry } from "./LogPanel";
 
 const WorkspacePanel = lazy(() =>
@@ -25,6 +26,7 @@ export function AppShell() {
   const [tab, setTab] = useState<MainTab>("build");
   const [buildId, setBuildId] = useState<ConversationId | null>(null);
   const [chatId, setChatId] = useState<ConversationId | null>(null);
+  const [virtualSelfId, setVirtualSelfId] = useState<ConversationId | null>(() => window.localStorage.getItem("ponyx3.virtualSelfConversationId") as ConversationId | null);
   const [pendingBuildIdea, setPendingBuildIdea] = useState<string | null>(null);
   const [pendingRepairId, setPendingRepairId] = useState<ConversationId | null>(null);
   const [bootstrapped, setBootstrapped] = useState(false);
@@ -178,6 +180,51 @@ export function AppShell() {
     if (projectId === buildId) setTab("build");
   };
 
+  const openVirtualSelf = async () => {
+    try {
+      let id = virtualSelfId;
+      if (!id || !database.conversations[id]) {
+        const source = await loadVirtualSelfSource();
+        const created = await runtime.session.createConversation({ title: "PONYX3 Virtual Self", template: "vite-react-ts", project: source });
+        if (!created.ok) throw new Error(created.error.message);
+        id = created.value;
+        setVirtualSelfId(id);
+        window.localStorage.setItem("ponyx3.virtualSelfConversationId", id);
+        addAppLog({ level: "info", source: "Virtual Self", message: `Source snapshot PONYX3 berhasil disalin ke workspace terisolasi (${source.files.size} file).` });
+      }
+      setBuildId(id);
+      window.localStorage.setItem("ponyx3.buildConversationId", id);
+      setTab("build");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      addAppLog({ level: "error", source: "Virtual Self", message, detail: error instanceof Error ? error.stack : undefined });
+      window.alert(`Gagal menyiapkan Virtual Self: ${message}`);
+    }
+  };
+
+  const restoreVirtualSelf = async () => {
+    const id = virtualSelfId && database.conversations[virtualSelfId] ? virtualSelfId : null;
+    if (!id) {
+      await openVirtualSelf();
+      return;
+    }
+    if (!window.confirm("Pulihkan Virtual Self ke source snapshot asli PONYX3? Semua edit di workspace Virtual Self saat ini akan diganti. Export ZIP terlebih dahulu jika ingin menyimpan perubahan.")) return;
+    try {
+      const source = await loadVirtualSelfSource();
+      const restored = await runtime.session.replaceProject(id, source, "vite-react-ts", true);
+      if (!restored.ok) throw new Error(restored.error.message);
+      preview.clearConversation(id);
+      addAppLog({ level: "info", source: "Virtual Self", message: `Workspace dipulihkan dari source snapshot asli (${source.files.size} file).` });
+      setBuildId(id);
+      window.localStorage.setItem("ponyx3.buildConversationId", id);
+      setTab("build");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      addAppLog({ level: "error", source: "Virtual Self", message, detail: error instanceof Error ? error.stack : undefined });
+      window.alert(`Gagal memulihkan Virtual Self: ${message}`);
+    }
+  };
+
   const sendIdeaToBuild = async (idea: string) => {
     if (!idea.trim() || !buildId) return;
     if (!services) {
@@ -319,6 +366,9 @@ export function AppShell() {
             }}
             onExport={() => { if (buildConversation) void new BrowserProjectArchive().download({ title: buildConversation.conversation.title, files: buildConversation.project.files }).catch((error: unknown) => addAppLog({ level: "error", source: "Export", message: error instanceof Error ? error.message : String(error) })); }}
             onImport={() => toolsImportInput.current?.click()}
+            hasVirtualSelf={Boolean(virtualSelfId && database.conversations[virtualSelfId])}
+            onOpenVirtualSelf={() => void openVirtualSelf()}
+            onRestoreVirtualSelf={() => void restoreVirtualSelf()}
           />
           <input ref={toolsImportInput} className="ponyx3-tools-file-input" type="file" accept=".zip,application/zip" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void importZipFile(file, runtime.session, setBuildId, setTab, addAppLog); event.currentTarget.value = ""; }} />
           {toolsEditorOpen && buildConversation && hasWorkspace(buildConversation) ? (
@@ -335,7 +385,7 @@ export function AppShell() {
 }
 
 function ToolsQuickLinks({
-  hasProject, editorOpen, onToggleEditor, onOpenPreview, onOpenConsole, onOpenLogs, onRepair, onExport, onImport,
+  hasProject, editorOpen, onToggleEditor, onOpenPreview, onOpenConsole, onOpenLogs, onRepair, onExport, onImport, hasVirtualSelf, onOpenVirtualSelf, onRestoreVirtualSelf,
 }: {
   readonly hasProject: boolean;
   readonly editorOpen: boolean;
@@ -346,6 +396,9 @@ function ToolsQuickLinks({
   readonly onRepair: () => void;
   readonly onExport: () => void;
   readonly onImport: () => void;
+  readonly hasVirtualSelf: boolean;
+  readonly onOpenVirtualSelf: () => void;
+  readonly onRestoreVirtualSelf: () => void;
 }) {
   const tools = [
     { title: "Files & Code Editor", detail: "Lihat struktur folder dan edit file project.", icon: "code" as const, action: onToggleEditor, disabled: !hasProject, active: editorOpen },
@@ -355,6 +408,8 @@ function ToolsQuickLinks({
     { title: "AI Repair", detail: "Minta AI mengaudit dan memperbaiki error project tanpa rebuild total.", icon: "refresh" as const, action: onRepair, disabled: !hasProject },
     { title: "Import ZIP", detail: "Impor project website dari arsip ZIP.", icon: "folder" as const, action: onImport, disabled: false },
     { title: "Export Project", detail: "Unduh seluruh file project sebagai ZIP.", icon: "download" as const, action: onExport, disabled: !hasProject },
+    { title: "Virtual Self", detail: "Buat atau buka salinan source PONYX3 yang terisolasi untuk diedit AI.", icon: "code" as const, action: onOpenVirtualSelf, disabled: false },
+    { title: "Restore Virtual Self Seed", detail: "Pulihkan workspace Virtual Self ke source snapshot asli. Perubahan saat ini akan diganti.", icon: "refresh" as const, action: onRestoreVirtualSelf, disabled: !hasVirtualSelf },
   ];
   return <div className="ponyx3-tools-hub">
     <header><div><span className="ponyx3-tools-eyebrow">WORKSPACE UTILITIES</span><h1>Tools</h1><p>Akses alat project dari satu tempat. Setiap kartu di bawah ini bisa langsung digunakan.</p></div></header>

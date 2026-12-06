@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { ProjectPath } from "@/domain/project";
 
 const { saveAs } = vi.hoisted(() => ({ saveAs: vi.fn() }));
 vi.mock("file-saver", () => ({ saveAs }));
@@ -16,7 +17,7 @@ describe("BrowserProjectArchive", () => {
       files: {
         "index.html": "<h1>hello</h1>",
         "assets/icon.png": "__PONYX3_BINARY__:image/png;base64,AQIDBA==",
-      },
+      } as Record<ProjectPath, string>,
     });
 
     expect(saveAs).toHaveBeenCalledTimes(1);
@@ -35,7 +36,7 @@ describe("BrowserProjectArchive", () => {
 
     await new BrowserProjectArchive().download({
       title: null,
-      files: { "src/data.txt": "hello, world" },
+      files: { "src/data.txt": "hello, world" } as Record<ProjectPath, string>,
     });
 
     const [blob, filename] = saveAs.mock.calls.at(-1) as [Blob, string];

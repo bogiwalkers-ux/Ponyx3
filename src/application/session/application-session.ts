@@ -208,9 +208,12 @@ export class ApplicationSession {
       const { [id]: _removedSnapshots, ...snapshots } = this.database.snapshots;
       const nextActive =
         this.database.activeConversationId === id
-          ? (Object.values(conversations).sort(
-              (left, right) => right.conversation.updatedAt - left.conversation.updatedAt,
-            )[0]?.conversation.id ?? null)
+          ? (Object.values(conversations)
+              .filter(({ conversation }) => !conversation.archived)
+              .sort((left, right) =>
+                Number(right.conversation.pinned) - Number(left.conversation.pinned)
+                || right.conversation.updatedAt - left.conversation.updatedAt,
+              )[0]?.conversation.id ?? null)
           : this.database.activeConversationId;
       const result = await this.commit({
         ...this.database,

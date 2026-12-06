@@ -205,6 +205,23 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 apiBaseUrlInput.value !== "https://openrouter.ai/api/v1") {
               throw new Error("Manual OpenRouter selection did not load its default free model and endpoint");
             }
+            setSelectValue.call(providerSelect, "openai");
+            providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            const openAiModel = settings.querySelector('input[placeholder="Masukkan ID model"]');
+            if (!(apiBaseUrlInput instanceof HTMLInputElement) ||
+                apiBaseUrlInput.value !== "https://api.openai.com/v1" ||
+                !(openAiModel instanceof HTMLInputElement) || openAiModel.value !== "") {
+              throw new Error("OpenAI selection must use its official endpoint and require an explicit model ID");
+            }
+            setSelectValue.call(providerSelect, "anthropic");
+            providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            const anthropicModel = settings.querySelector('input[placeholder="Masukkan ID model"]');
+            if (apiBaseUrlInput.value !== "https://api.anthropic.com/v1" ||
+                !(anthropicModel instanceof HTMLInputElement) || anthropicModel.value !== "") {
+              throw new Error("Anthropic selection must use its official endpoint and require an explicit model ID");
+            }
             setSelectValue.call(providerSelect, "google");
             providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
             await new Promise((resolve) => setTimeout(resolve, 50));

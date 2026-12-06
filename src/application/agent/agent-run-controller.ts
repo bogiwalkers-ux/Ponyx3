@@ -113,6 +113,23 @@ export class AgentRunController {
         if (finishReason.value === null) {
           throw new Error("The AI provider ended the response without a finish event.");
         }
+        if (finishReason.value === "length") {
+          // Keep any partial answer visible and persisted, but never label a
+          // token-truncated response as a successful Build.
+          if (assistantContent.length > 0) {
+            const partialAssistant: AssistantMessage = {
+              id: this.ids.next("message"),
+              role: "assistant",
+              createdAt: this.clock.now(),
+              content: assistantContent,
+            };
+            messages.push(partialAssistant);
+            observer.onMessage?.(partialAssistant);
+          }
+          throw new Error(
+            "The AI provider reached its response token limit before finishing. Continue with a shorter request.",
+          );
+        }
 
         const calls = assistantContent.filter(
           (block): block is Extract<AssistantContent, { type: "tool-call" }> =>

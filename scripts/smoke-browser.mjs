@@ -205,6 +205,14 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 apiBaseUrlInput.value !== "https://openrouter.ai/api/v1") {
               throw new Error("Manual OpenRouter selection did not load its default free model and endpoint");
             }
+            setSelectValue.call(providerSelect, "vercel-gateway");
+            providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            const gatewayModel = settings.querySelectorAll(".ob-settings-content .ob-field select")[1];
+            if (!(gatewayModel instanceof HTMLSelectElement) ||
+                gatewayModel.value !== "nvidia/nemotron-3.5-lightning-free") {
+              throw new Error("Vercel AI Gateway selection did not match its configured NVIDIA model option");
+            }
             setSelectValue.call(providerSelect, "openai");
             providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
             await new Promise((resolve) => setTimeout(resolve, 50));

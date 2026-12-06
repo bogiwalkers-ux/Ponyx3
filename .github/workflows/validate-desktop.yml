@@ -11,10 +11,20 @@ permissions:
   contents: read
 
 jobs:
-  tauri-linux:
-    name: Tauri Linux compile check
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
+  tauri-desktop:
+    name: Tauri compile (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            name: Linux
+          - os: windows-latest
+            name: Windows
+          - os: macos-latest
+            name: macOS
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,6 +54,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install Linux dependencies
+        if: matrix.os == 'ubuntu-22.04'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential curl wget file libssl-dev libxdo-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf

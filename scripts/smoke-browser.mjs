@@ -221,7 +221,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             }
 
             // Import a real, harmless ZIP fixture to exercise the project pipeline without an AI provider.
-            const zipBase64 = "UEsDBBQAAAAIAAFVhl0Si7LXyAAAADYBAAAKAAAAaW5kZXguaHRtbG2QMW/DIBCF/8qVvUZVlgxnlu5t1WRoR4IvNjUYBOdK/ve9mGTrguB70nufwKchOd4ywcQxGLyfZAeDkdiCm2ypxL1a+fp8VAbZcyDz8f72/XWAU0wzwZkqo24BBr/MUCj0qvIWqE5ErGAqdO1VpxvrXK1SpdvOJQ2brFm/yPLLf9VC8bIypwX80CsWqMxr8G6GSKhbZDDvaVol/JTmDXU26OO445DGpKAWd9O4Pbr6O4pEdcVnfgQ25+5nd2tcLk1MN0u9f9AfUEsDBBQAAAAIAAFVhl2ZmkYu9QAAAMgBAAAGAAAAYXBwLmpzlZDBasMwDIZfRfjkjDRkjF0aWthGD4XttL2AsUUxSaxgK0lL6btPbrpLoYfdhCV9+n47smOPgasD8q7DXL6f9k4rxsSqqIxzu0keP31iDBi1sp23rSpBF7DZwhncIwKNGcB45A8KssywAbWXKhrLngLMFNukGrgUDcw+OJqrIeLkcX5LCfm7pxZlh+OIzeMzN9GrlhaSpZAYIg4U88VF8w9vYkYMlPgLUzIH1GdINEaLa1ADhdPxZXVzWKV8X4LmBOv/xLyUoJ6UqCwS91I/vscoZhLx+huT6fTSKeG5rmVaOnlIyHrRtx2aeDd8xRQlvNZ55xdQSwMEFAAAAAgAAVWGXdQOjXBCAAAAQgAAAAoAAABzdHlsZXMuY3NzS8pPqVSoVkjLzyvRTUvMzcyptFIoTswr1i1OLcpMs1aoVVDOLy0BqkjOz8kvslIoSk/SMDTSUTA20VEwNdMEKgAAUEsDBBQAAAAIAAFVhl3WK3OIYAAAAGoAAAAIAAAAbG9nby5zdmcdjFEKgzAQBa+yvAO422p/JMlHrxJTDURTEnHT26uFBwPD8Ew9Zmpr2qrFsu/fkVlVO+27XGZ+ighfBeiIQd+5WQgJPe7BGR+LT4H8pV8g//ujWAygT0zJooQJ7Mx94U5QSwECFAMUAAAACAABVYZdEouy18gAAAA2AQAACgAAAAAAAAAAAAAAgAEAAAAAaW5kZXguaHRtbFBLAQIUAxQAAAAIAAFVhl2ZmkYu9QAAAMgBAAAGAAAAAAAAAAAAAACAAfAAAABhcHAuanNQSwECFAMUAAAACAABVYZd1A6NcEIAAABCAAAACgAAAAAAAAAAAAAAgAEJAgAAc3R5bGVzLmNzc1BLAQIUAxQAAAAIAAFVhl3WK3OIYAAAAGoAAAAIAAAAAAAAAAAAAACAAXMCAABsb2dvLnN2Z1BLBQYAAAAABAAEANoAAAD5AgAAAAA=";
+            const zipBase64 = "UEsDBBQAAAAIAGFVhl0Si7LXyAAAADYBAAAKAAAAaW5kZXguaHRtbG2QMW/DIBCF/8qVvUZVlgxnlu5t1WRoR4IvNjUYBOdK/ve9mGTrguB70nufwKchOd4ywcQxGLyfZAeDkdiCm2ypxL1a+fp8VAbZcyDz8f72/XWAU0wzwZkqo24BBr/MUCj0qvIWqE5ErGAqdO1VpxvrXK1SpdvOJQ2brFm/yPLLf9VC8bIypwX80CsWqMxr8G6GSKhbZDDvaVol/JTmDXU26OO445DGpKAWd9O4Pbr6O4pEdcVnfgQ25+5nd2tcLk1MN0u9f9AfUEsDBBQAAAAIAGFVhl0DDiJlDAEAAPsBAAAGAAAAYXBwLmpzlVBLa8MwDP4rwidnpCGj7NLQwTZ6KOwF22E7BlsrJokVbCVpKfnvs9MURqGH3YT0PaVJdQ1aznbImxrj+HjYaikYPYskK7Xe9GH5bDyjRSeFqo2qRAoygfU9HEFfU6AuCjDu+YlsIDOsQWzD5ErFhiwM5CovChiTAgZjNQ1Z67A3ODx4j/zRUIWBw67D4rrNHHSKJYOSIusZHLbkouM5ZlxTjZmxPyTF+9vr99cSZrvzEXy0FH/ilC5atuT5Bb0vdyiP4KlzClcgWrKH/XIxiyxO5BRi49V/3jKmIG6i61jMuS97fJoGXSgTvjI9sC9rebqkcJvnAR0uERTE5amxqrF0F+BJJknhLo+cX1BLAwQUAAAACABhVYZd1A6NcEIAAABCAAAACgAAAHN0eWxlcy5jc3NLyk+pVKhWSMvPK9FNS8zNzKm0UihOzCvWLU4tykyzVqhVUM4vLQGqSM7PyS+yUihKT9IwNNJRMDbRUTA10wQqAABQSwMEFAAAAAgAYVWGXdYrc4hgAAAAagAAAAgAAABsb2dvLnN2Zx2MUQqDMBAFr7K8A7jban8kyUevElMNRFMScdPbq4UHA8PwTD1mamvaqsWy79+RWVU77btcZn6KCF8F6IhB37lZCAk97sEZH4tPgfylXyD/+6NYDKBPTMmihAnszH3hTlBLAQIUAxQAAAAIAGFVhl0Si7LXyAAAADYBAAAKAAAAAAAAAAAAAACAAQAAAABpbmRleC5odG1sUEsBAhQDFAAAAAgAYVWGXQMOImUMAQAA+wEAAAYAAAAAAAAAAAAAAIAB8AAAAGFwcC5qc1BLAQIUAxQAAAAIAGFVhl3UDo1wQgAAAEIAAAAKAAAAAAAAAAAAAACAASACAABzdHlsZXMuY3NzUEsBAhQDFAAAAAgAYVWGXdYrc4hgAAAAagAAAAgAAAAAAAAAAAAAAIABigIAAGxvZ28uc3ZnUEsFBgAAAAAEAAQA2gAAABADAAAAAA==";
             const zipBytes = Uint8Array.from(atob(zipBase64), (character) => character.charCodeAt(0));
             const zipFile = new File([zipBytes], "pony-smoke.zip", { type: "application/zip" });
             const transfer = new DataTransfer();
@@ -289,6 +289,15 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             window.removeEventListener("message", onPreviewSmokeMessage);
             if (previewInteraction?.text !== "Interaction works") {
               throw new Error("Local Preview did not execute the project script interaction");
+            }
+            const consoleButton = Array.from(document.querySelectorAll(".ponyx3-workspace-toolbar-actions button"))
+              .find((button) => /console/i.test(button.getAttribute("aria-label") ?? ""));
+            if (!(consoleButton instanceof HTMLButtonElement)) throw new Error("Preview console toggle is missing");
+            consoleButton.click();
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            if (!Array.from(document.querySelectorAll(".ob-preview-console-info"))
+              .some((entry) => entry.textContent?.includes("PONYX3 preview console smoke"))) {
+              throw new Error("Local Preview did not forward project console.info entries");
             }
             const deviceGroup = document.querySelector(".ponyx3-workspace-panel .ob-workspace-toolbar-actions > .ob-segmented");
             if (!deviceGroup) throw new Error("Preview device-size controls are missing");

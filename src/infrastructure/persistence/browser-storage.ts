@@ -112,13 +112,27 @@ export class IndexedDbStorageAdapter implements KeyValueStorage {
           database.createObjectStore(this.storeName);
         }
       };
+      let blocked = false;
       request.onsuccess = () => {
         const database = request.result;
-        database.onversionchange = () => database.close();
+        // An open request can eventually succeed after firing "blocked".
+        // Do not leak that connection after the caller has already failed.
+        if (blocked) {
+          database.close();
+          return;
+        }
+        database.onversionchange = () => {
+          database.close();
+          // A closed connection must never be reused by later operations.
+          if (this.databasePromise === opening) this.databasePromise = null;
+        };
         resolve(database);
       };
       request.onerror = () => reject(indexedDbError(request.error, "open"));
-      request.onblocked = () => reject(new Error("IndexedDB open was blocked by another tab"));
+      request.onblocked = () => {
+        blocked = true;
+        reject(new Error("IndexedDB open was blocked by another tab"));
+      };
     });
     this.databasePromise = opening;
     void opening.catch(() => {

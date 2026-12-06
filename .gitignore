@@ -26,3 +26,6 @@ coverage
 *.sw?
 
 .claude
+
+# Generated, allowlisted Virtual Self source seed
+public/virtual-self-source.json

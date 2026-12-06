@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ConversationId, MessageId } from "@/domain/conversation";
+import type { ProjectPath } from "@/domain/project";
 import { DEFAULT_SETTINGS } from "@/domain/settings";
 import { FixedClock } from "@/shared/clock";
 import { SequentialIdGenerator } from "@/shared/id";
@@ -302,7 +303,7 @@ describe("ApplicationSession", () => {
     await session.applyProjectOperations(forked.value, [
       { type: "write-file", path: "src/App.vue", content: "<template>Fork</template>" },
     ]);
-    expect(session.snapshot().conversations[source.value].project.files["src/App.vue"])
+    expect(session.snapshot().conversations[source.value].project.files["src/App.vue" as ProjectPath])
       .toBe("<template>Source</template>");
     expect(session.snapshot().conversations[forked.value].project.files["src/App.vue"])
       .toBe("<template>Fork</template>");

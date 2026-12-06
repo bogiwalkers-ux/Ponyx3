@@ -157,6 +157,10 @@ export class ProjectWorkspace {
     if (directories.has(path)) {
       return err(this.failure("already-exists", index, rawPath, `A directory already exists at ${rawPath}`));
     }
+    const fileAncestor = this.findFileAncestor(path, files);
+    if (fileAncestor) {
+      return err(this.failure("already-exists", index, rawPath, `Parent path is a file: ${fileAncestor}`));
+    }
     const previous = files.get(path);
     if (previous === content) return ok(undefined);
     files.set(path, content);
@@ -218,6 +222,10 @@ export class ProjectWorkspace {
     if (files.has(path)) {
       return err(this.failure("already-exists", index, rawPath, `A file already exists at ${rawPath}`));
     }
+    const fileAncestor = this.findFileAncestor(path, files);
+    if (fileAncestor) {
+      return err(this.failure("already-exists", index, rawPath, `Parent path is a file: ${fileAncestor}`));
+    }
     if (directories.has(path)) return ok(undefined);
     directories.add(path);
     this.addParentDirectories([path], directories);
@@ -275,6 +283,10 @@ export class ProjectWorkspace {
     if (files.has(destination) || directories.has(destination)) {
       return err(this.failure("already-exists", index, rawDestination, `Destination already exists: ${rawDestination}`));
     }
+    const destinationFileAncestor = this.findFileAncestor(destination, files);
+    if (destinationFileAncestor) {
+      return err(this.failure("already-exists", index, rawDestination, `Destination parent is a file: ${destinationFileAncestor}`));
+    }
 
     const fileContent = files.get(source);
     if (fileContent !== undefined) {
@@ -306,6 +318,15 @@ export class ProjectWorkspace {
     this.addParentDirectories([destination], directories);
     changes.push({ type: "moved", path: source, destination, kind: "directory" });
     return ok(undefined);
+  }
+
+  private findFileAncestor(path: ProjectPath, files: Map<ProjectPath, string>): ProjectPath | null {
+    let parent = parentPath(path);
+    while (parent) {
+      if (files.has(parent)) return parent;
+      parent = parentPath(parent);
+    }
+    return null;
   }
 
   private rebase(path: ProjectPath, source: ProjectPath, destination: ProjectPath): ProjectPath {

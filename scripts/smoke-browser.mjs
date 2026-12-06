@@ -331,6 +331,25 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!buildImportWasTriggered) {
               throw new Error("Build ZIP import button is not connected to its file input");
             }
+            buildTextarea.focus();
+            if (!document.execCommand("insertText", false, "PONYX3 no-key Build composer smoke")) {
+              throw new Error("Browser could not type into the Build composer");
+            }
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            const buildSend = buildChat.querySelector(".ob-composer-run-button[type=submit]");
+            if (!(buildSend instanceof HTMLButtonElement) || buildSend.disabled) {
+              throw new Error("Build send button stayed disabled after entering a draft");
+            }
+            buildSend.click();
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            const buildSettings = document.querySelector(".ob-settings");
+            if (!buildSettings || buildTextarea.value !== "PONYX3 no-key Build composer smoke") {
+              throw new Error("Build composer did not preserve its draft while requesting API key setup");
+            }
+            buildSettings.querySelector("header .ob-icon-button")?.click();
+            buildTextarea.focus();
+            document.execCommand("selectAll", false);
+            document.execCommand("delete", false);
             const toolsNav = navButtons.find((button) => button.textContent?.trim() === "Tools");
             if (!(toolsNav instanceof HTMLButtonElement)) {
               throw new Error("Tools navigation button is missing");

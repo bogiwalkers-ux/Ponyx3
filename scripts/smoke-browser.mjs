@@ -260,9 +260,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             let localPreview = null;
             let previewInteraction = null;
             const onPreviewSmokeMessage = (event) => {
-              if (event.source === document.querySelector(".ob-local-preview iframe")?.contentWindow && event.data?.source === "ponyx3-preview-smoke") {
-                previewInteraction = event.data;
-              }
+              if (event.data?.source === "ponyx3-preview-smoke") previewInteraction = event.data;
             };
             window.addEventListener("message", onPreviewSmokeMessage);
             const previewNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))

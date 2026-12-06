@@ -7,8 +7,7 @@ export type LanguagePreference = "system" | "zh" | "en";
 export type ThemePreference = "system" | "light" | "dark";
 
 export const OPENROUTER_FREE_MODELS = [
-  { id: "particle-ai/particle-1:free", label: "Particle-1 (Free) — Recommended for Build" },
-  { id: "recursive/flint-v1.1:free", label: "Flint 1.1 (Free) — Coding & bug fixes" },
+  { id: "nvidia/nemotron-3.5-lightning:free", label: "Nemotron 3.5 Lightning (Free) — Build & agent execution" },
   { id: "baidu/ernie-5.5-flash-preview:free", label: "ERNIE 5.5 Flash Preview (Free) — Chat & planning" },
 ] as const;
 
@@ -189,7 +188,7 @@ function redactSecret(secret: string): string {
 }
 
 function trimTrailingSlash(value: string): string {
-  return value.replace(/\/+$/, "");
+  return value.replace(/\\/+$/, "");
 }
 
 function stringOrDefault(value: unknown, fallback: string): string {

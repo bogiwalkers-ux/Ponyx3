@@ -23,9 +23,9 @@ try {
       if (!(requiredPath in sourceFiles)) failures.push(`Virtual Self source seed is missing ${requiredPath}`);
     }
     if (sourcePaths.some((path) =>
-      /(^|\\/)\\.env(?:\\.|$)/i.test(path)
-      || /(^|\\/)(?:secret|secrets|credential|credentials)(?:[._-]|\\/|$)/i.test(path)
-      || /\\.(?:pem|key|p12|pfx|keystore|jks|crt)$/i.test(path)
+      /(^|\/)\.env(?:\.|$)/i.test(path)
+      || /(^|\/)(?:secret|secrets|credential|credentials)(?:[._-]|\/|$)/i.test(path)
+      || /\.(?:pem|key|p12|pfx|keystore|jks|crt)$/i.test(path)
     )) failures.push("Virtual Self source seed includes a credential-like path");
   }
 } catch (error) {

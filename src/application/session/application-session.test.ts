@@ -232,6 +232,58 @@ describe("ApplicationSession", () => {
     expect(session.snapshot().snapshots[second.value]).toBeUndefined();
   });
 
+  it("chooses a pinned active project when deleting the current project and skips archived projects", async () => {
+    const clock = new FixedClock(100);
+    const session = new ApplicationSession(
+      createEmptyDatabase(1),
+      new AppDatabaseRepository(new InMemoryKeyValueStorage()),
+      new SequentialIdGenerator(),
+      clock,
+    );
+    const deleting = await session.createConversation({ title: "Current project" });
+    if (!deleting.ok) throw new Error("create failed");
+
+    clock.set(200);
+    const pinned = await session.createConversation({ title: "Pinned project" });
+    if (!pinned.ok) throw new Error("create failed");
+    clock.set(300);
+    const recent = await session.createConversation({ title: "Recent project" });
+    if (!recent.ok) throw new Error("create failed");
+    clock.set(400);
+    const archived = await session.createConversation({ title: "Archived project" });
+    if (!archived.ok) throw new Error("create failed");
+
+    clock.set(500);
+    await session.updateConversation(pinned.value, { pinned: true });
+    clock.set(600);
+    await session.updateConversation(archived.value, { archived: true });
+    clock.set(700);
+    await session.updateConversation(recent.value, { title: "Most recent project" });
+    await session.switchConversation(deleting.value);
+
+    expect(await session.deleteConversation(deleting.value)).toEqual({ ok: true, value: undefined });
+    expect(session.snapshot().activeConversationId).toBe(pinned.value);
+    expect(session.snapshot().conversations[archived.value].conversation.archived).toBe(true);
+  });
+
+  it("clears active conversation when deleting the last non-archived project", async () => {
+    const clock = new FixedClock(100);
+    const session = new ApplicationSession(
+      createEmptyDatabase(1),
+      new AppDatabaseRepository(new InMemoryKeyValueStorage()),
+      new SequentialIdGenerator(),
+      clock,
+    );
+    const current = await session.createConversation({ title: "Current project" });
+    const archived = await session.createConversation({ title: "Archived project" });
+    if (!current.ok || !archived.ok) throw new Error("create failed");
+    await session.updateConversation(archived.value, { archived: true });
+    await session.switchConversation(current.value);
+
+    expect(await session.deleteConversation(current.value)).toEqual({ ok: true, value: undefined });
+    expect(session.snapshot().activeConversationId).toBeNull();
+  });
+
   it("rolls back workspace state when persistence fails", async () => {
     const workingStorage = new InMemoryKeyValueStorage();
     const session = new ApplicationSession(

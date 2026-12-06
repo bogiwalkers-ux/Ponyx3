@@ -135,6 +135,36 @@ describe("image and npm research adapters", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it("rejects dot-segment and non-lowercase npm names without requests", async () => {
+    const fetcher = vi.fn();
+    const adapter = new PackageResearchAdapter(
+      new FetchHttpClient(fetcher),
+      new FixedClock(100),
+    );
+    for (const name of ["..", ".", "@scope/..", "Uppercase", "../secret"]) {
+      expect(await adapter.detail(name, new AbortController().signal))
+        .toMatchObject({ ok: false, error: { code: "invalid-input" } });
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("bounds the npm response cache with least-recently-used eviction", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ results: [] })));
+    const adapter = new PackageResearchAdapter(
+      new FetchHttpClient(fetcher),
+      new FixedClock(100),
+      1_000,
+      2,
+    );
+    const signal = new AbortController().signal;
+    await adapter.search("one", 5, signal);
+    await adapter.search("two", 5, signal);
+    await adapter.search("one", 5, signal);
+    await adapter.search("three", 5, signal);
+    await adapter.search("two", 5, signal);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
   it("rejects malformed npm names without a request", async () => {
     const fetcher = vi.fn();
     const adapter = new PackageResearchAdapter(

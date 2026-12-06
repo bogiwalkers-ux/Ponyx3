@@ -18,7 +18,7 @@ describe("project paths", () => {
     "src/file?.tsx",
     "src/file:name.ts",
     "src/trailing.",
-    "src/trailing ",
+    "src/trailing /file.ts",
     "src/CON",
     "src/nul.txt",
     "src/folder\u0001name",

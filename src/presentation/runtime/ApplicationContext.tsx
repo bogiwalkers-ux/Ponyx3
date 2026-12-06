@@ -55,7 +55,7 @@ export function ApplicationProvider({
       serviceError: serviceResult.ok ? null : serviceResult.error,
       refreshServices,
     }),
-    [database, refreshServices, runtime, serviceResult],
+    [database, refreshServices, runtime, serviceResult, sessionServices],
   );
   return <ApplicationContext.Provider value={value}>{children}</ApplicationContext.Provider>;
 }

@@ -38,7 +38,7 @@ describe("loadVirtualSelfSource", () => {
   });
 
   it("rejects traversal and credential-like paths even if a seed is tampered with", async () => {
-    for (const path of ["../.env", ".env.local", "config/private.key", "secrets/token.txt"]) {
+    for (const path of ["../.env", ".env.local", "config/private.key", "secrets/token.txt", "src/config/secrets.ts", "credentials.json"]) {
       await expect(loadVirtualSelfSource(vi.fn<typeof fetch>().mockResolvedValue(response({
         version: 1,
         files: { [path]: "sensitive" },

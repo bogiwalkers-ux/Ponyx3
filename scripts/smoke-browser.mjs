@@ -333,14 +333,14 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             let exportedBlob = null;
             let exportedFilename = "";
             const originalCreateObjectURL = URL.createObjectURL.bind(URL);
-            const originalAnchorClick = HTMLAnchorElement.prototype.click;
+            const originalAnchorDispatchEvent = HTMLAnchorElement.prototype.dispatchEvent;
             URL.createObjectURL = (blob) => {
               exportedBlob = blob;
               return originalCreateObjectURL(blob);
             };
-            HTMLAnchorElement.prototype.click = function () {
-              if (this.download) exportedFilename = this.download;
-              return originalAnchorClick.call(this);
+            HTMLAnchorElement.prototype.dispatchEvent = function (event) {
+              if (event.type === "click" && this.download) exportedFilename = this.download;
+              return originalAnchorDispatchEvent.call(this, event);
             };
             try {
               const exportCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
@@ -352,7 +352,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               }
             } finally {
               URL.createObjectURL = originalCreateObjectURL;
-              HTMLAnchorElement.prototype.click = originalAnchorClick;
+              HTMLAnchorElement.prototype.dispatchEvent = originalAnchorDispatchEvent;
             }
             if (!(exportedBlob instanceof Blob) || exportedBlob.size <= 0 || exportedBlob.type !== "application/zip" || !exportedFilename.endsWith(".zip")) {
               throw new Error("Export Project did not produce a non-empty ZIP download");

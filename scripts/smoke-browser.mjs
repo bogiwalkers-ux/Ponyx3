@@ -702,7 +702,12 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 if (!(otherProjectFilesCard instanceof HTMLButtonElement) || otherProjectFilesCard.disabled) {
                   throw new Error("Reset Project damaged the unrelated React project's workspace");
                 }
-                return "PONYX3 project edit survived reload; Reset cleared only the selected workspace and preserved another project";
+                otherProjectFilesCard.click();
+                const otherProjectEditor = await waitFor(".ponyx3-tools-editor .ob-file-tree");
+                if (!(otherProjectEditor instanceof HTMLElement) || !otherProjectEditor.textContent?.includes("src/main.tsx")) {
+                  throw new Error("Reset Project removed the unrelated React project's imported source files");
+                }
+                return "PONYX3 project edit survived reload; Reset cleared only the selected workspace and preserved another project's source files";
               })()`,
               returnByValue: true,
               awaitPromise: true,

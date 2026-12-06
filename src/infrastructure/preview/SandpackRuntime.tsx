@@ -159,6 +159,23 @@ export function SandpackRuntime({
     return () => window.clearTimeout(timer);
   }, [conversationId, coordinator, generation, restart, revision]);
 
+  const handleInfrastructureFault = useCallback(() => {
+    if (infraRetryTimer.current !== undefined) return true;
+    const delay = infraRetryDelayMs(infraRetryAttempt.current);
+    if (delay === null) return false;
+    infraRetryAttempt.current += 1;
+    infraRetryTimer.current = window.setTimeout(() => {
+      infraRetryTimer.current = undefined;
+      coordinator.request({
+        conversationId,
+        revision: latestRef.current.revision,
+        reason: "manual-refresh",
+        restart: true,
+      });
+    }, delay);
+    return true;
+  }, [conversationId, coordinator]);
+
   const handleDocumentReady = useCallback(() => setBootStatus("ready"), []);
   const currentDocument = active && submitted.revision === revision;
   usePreviewFrameEvents({
@@ -177,23 +194,6 @@ export function SandpackRuntime({
   const handleBootSettled = useCallback((failed: boolean) => {
     setBootStatus((status) => status === "starting" ? (failed ? "failed" : "ready") : status);
   }, []);
-
-  const handleInfrastructureFault = useCallback(() => {
-    if (infraRetryTimer.current !== undefined) return true;
-    const delay = infraRetryDelayMs(infraRetryAttempt.current);
-    if (delay === null) return false;
-    infraRetryAttempt.current += 1;
-    infraRetryTimer.current = window.setTimeout(() => {
-      infraRetryTimer.current = undefined;
-      coordinator.request({
-        conversationId,
-        revision: latestRef.current.revision,
-        reason: "manual-refresh",
-        restart: true,
-      });
-    }, delay);
-    return true;
-  }, [conversationId, coordinator]);
 
   // Host-page console/SW faults often never reach useSandpackConsole. Watch the
   // parent window for the same infrastructure failure signatures.

@@ -26,6 +26,7 @@ export function AppShell() {
   const [buildId, setBuildId] = useState<ConversationId | null>(null);
   const [chatId, setChatId] = useState<ConversationId | null>(null);
   const [pendingBuildIdea, setPendingBuildIdea] = useState<string | null>(null);
+  const [pendingRepairId, setPendingRepairId] = useState<ConversationId | null>(null);
   const [bootstrapped, setBootstrapped] = useState(false);
   const [toolsEditorOpen, setToolsEditorOpen] = useState(false);
   const [openRuntimeConsole, setOpenRuntimeConsole] = useState(false);
@@ -220,6 +221,29 @@ export function AppShell() {
     void sendIdeaToBuild(idea);
   }, [services, pendingBuildIdea, buildId]);
 
+  const runAiRepair = async (projectId: ConversationId) => {
+    if (!services) return;
+    setTab("build");
+    addAppLog({ level: "info", source: "AI Repair", message: "Audit dan perbaikan project dimulai." });
+    try {
+      const run = services.agent.isRunning(projectId)
+        ? services.agent.interruptAndRun.bind(services.agent)
+        : services.agent.run.bind(services.agent);
+      const result = await run(projectId, [{ type: "text", text: "Audit project ini secara menyeluruh. Periksa struktur file, package.json, konfigurasi build, error TypeScript/JavaScript, dan penyebab Preview gagal. Jangan menghapus atau menulis ulang project secara keseluruhan. Perbaiki hanya masalah yang terbukti, pertahankan fitur dan desain yang ada, lalu laporkan file yang diubah serta hasil pemeriksaan." }]);
+      if (!result.ok) addAppLog({ level: "error", source: "AI Repair", message: result.error.message, detail: JSON.stringify(result.error) });
+      else addAppLog({ level: "info", source: "AI Repair", message: "Audit/perbaikan selesai. Periksa hasil dan Preview." });
+    } catch (error) {
+      addAppLog({ level: "error", source: "AI Repair", message: error instanceof Error ? error.message : String(error), detail: error instanceof Error ? error.stack : undefined });
+    }
+  };
+
+  useEffect(() => {
+    if (!services || !pendingRepairId) return;
+    const projectId = pendingRepairId;
+    setPendingRepairId(null);
+    void runAiRepair(projectId);
+  }, [services, pendingRepairId]);
+
   const tabs: { id: MainTab; label: string; icon: IconName }[] = [
     { id: "build", label: "Build", icon: "sparkles" },
     { id: "chat", label: "Chat", icon: "sparkles" },
@@ -284,16 +308,14 @@ export function AppShell() {
             onOpenConsole={() => { setOpenRuntimeConsole(true); setTab("preview"); }}
             onOpenLogs={() => setTab("logs")}
             onRepair={() => {
-              if (!buildId || !services) { setSettingsOpen(true); return; }
-              setTab("build");
-              addAppLog({ level: "info", source: "AI Repair", message: "Audit dan perbaikan project dimulai." });
-              const run = services.agent.isRunning(buildId)
-                ? services.agent.interruptAndRun.bind(services.agent)
-                : services.agent.run.bind(services.agent);
-              void run(buildId, [{ type: "text", text: "Audit project ini secara menyeluruh. Periksa struktur file, package.json, konfigurasi build, error TypeScript/JavaScript, dan penyebab Preview gagal. Jangan menghapus atau menulis ulang project secara keseluruhan. Perbaiki hanya masalah yang terbukti, pertahankan fitur dan desain yang ada, lalu laporkan file yang diubah serta hasil pemeriksaan." }]).then((result) => {
-                if (!result.ok) addAppLog({ level: "error", source: "AI Repair", message: result.error.message, detail: JSON.stringify(result.error) });
-                else addAppLog({ level: "info", source: "AI Repair", message: "Audit/perbaikan selesai. Periksa hasil dan Preview." });
-              }).catch((error: unknown) => addAppLog({ level: "error", source: "AI Repair", message: error instanceof Error ? error.message : String(error), detail: error instanceof Error ? error.stack : undefined }));
+              if (!buildId) return;
+              if (!services) {
+                setPendingRepairId(buildId);
+                setSettingsOpen(true);
+                addAppLog({ level: "info", source: "AI Repair", message: "Permintaan Repair menunggu konfigurasi API key di Settings." });
+                return;
+              }
+              void runAiRepair(buildId);
             }}
             onExport={() => { if (buildConversation) void new BrowserProjectArchive().download({ title: buildConversation.conversation.title, files: buildConversation.project.files }).catch((error: unknown) => addAppLog({ level: "error", source: "Export", message: error instanceof Error ? error.message : String(error) })); }}
             onImport={() => toolsImportInput.current?.click()}

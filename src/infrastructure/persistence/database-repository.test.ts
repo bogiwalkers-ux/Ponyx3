@@ -26,6 +26,26 @@ describe("AppDatabaseRepository", () => {
     expect(storage.snapshot()).toEqual({ unrelated: "keep" });
   });
 
+  it("rejects stale writes from a second repository instead of overwriting newer data", async () => {
+    const storage = new InMemoryKeyValueStorage();
+    const firstTab = new AppDatabaseRepository(storage);
+    const secondTab = new AppDatabaseRepository(storage);
+    expect(await firstTab.load()).toEqual({ ok: true, value: null });
+    expect(await secondTab.load()).toEqual({ ok: true, value: null });
+
+    const newer = { ...database, migratedAt: 2 };
+    const stale = { ...database, migratedAt: 3 };
+    expect(await firstTab.save(newer)).toEqual({ ok: true, value: undefined });
+    expect(await secondTab.save(stale)).toMatchObject({
+      ok: false,
+      error: {
+        code: "conflict",
+        message: "Database changed in another tab. Reload the latest project data before saving again.",
+      },
+    });
+    expect(await firstTab.load()).toEqual({ ok: true, value: newer });
+  });
+
   it("does not report success when a different valid database replaces the requested write", async () => {
     const competingDatabase = { ...database, migratedAt: 2 };
     const storage: KeyValueStorage = {

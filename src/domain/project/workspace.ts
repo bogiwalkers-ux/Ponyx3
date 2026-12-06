@@ -204,7 +204,7 @@ export class ProjectWorkspace {
           ),
         );
       }
-      if (content.indexOf(patch.search, position + patch.search.length) >= 0) {
+      if (content.indexOf(patch.search, position + 1) >= 0) {
         return err(
           this.failure(
             "patch-ambiguous",

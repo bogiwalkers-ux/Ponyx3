@@ -8,7 +8,7 @@ import { binaryAssetDataUrl, isBinaryAsset, readProjectArchive } from "./read-pr
 import type { ProjectPath } from "@/domain/project";
 
 async function zipFile(zip: JSZip, name = "原作品.zip"): Promise<File> {
-  return new File([await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" })], name);
+  return new File([await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE", platform: "UNIX" })], name);
 }
 
 describe("importing a project archive", () => {

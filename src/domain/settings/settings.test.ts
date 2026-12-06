@@ -29,7 +29,11 @@ describe("settings domain", () => {
     }).ai).toMatchObject({ apiType: "openai-compatible", apiBaseUrl: "https://openrouter.ai/api/v1" });
   });
 
-  it("preserves the Vercel AI Gateway provider and selected model", () => {\n    expect(normalizeSettings({ ...DEFAULT_SETTINGS, ai: { apiType: "vercel-gateway", apiKey: "gateway-key", apiBaseUrl: "https://ai-gateway.vercel.sh/v1", model: "nvidia/nemotron-3.5-lightning-free" } }).ai).toMatchObject({ apiType: "vercel-gateway", model: "nvidia/nemotron-3.5-lightning-free" });\n  });\n\n  it("normalizes URLs and credentials at the domain boundary", () => {
+  it("preserves the Vercel AI Gateway provider and selected model", () => {
+    expect(normalizeSettings({ ...DEFAULT_SETTINGS, ai: { apiType: "vercel-gateway", apiKey: "gateway-key", apiBaseUrl: "https://ai-gateway.vercel.sh/v1", model: "nvidia/nemotron-3.5-lightning-free" } }).ai).toMatchObject({ apiType: "vercel-gateway", model: "nvidia/nemotron-3.5-lightning-free" });
+  });
+
+  it("normalizes URLs and credentials at the domain boundary", () => {
     const settings = {
       ...DEFAULT_SETTINGS,
       ai: {

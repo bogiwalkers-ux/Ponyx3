@@ -123,7 +123,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
     const timeout = setTimeout(() => {
       socket.close();
       reject(new Error("Timed out reading browser DOM"));
-    }, 30_000);
+    }, 40_000);
     socket.addEventListener("open", () => {
       socket.send(JSON.stringify({
         id: 1,

@@ -25,6 +25,7 @@ export function AppShell() {
   const [tab, setTab] = useState<MainTab>("build");
   const [buildId, setBuildId] = useState<ConversationId | null>(null);
   const [chatId, setChatId] = useState<ConversationId | null>(null);
+  const [pendingBuildIdea, setPendingBuildIdea] = useState<string | null>(null);
   const [bootstrapped, setBootstrapped] = useState(false);
   const [toolsEditorOpen, setToolsEditorOpen] = useState(false);
   const [openRuntimeConsole, setOpenRuntimeConsole] = useState(false);
@@ -175,8 +176,16 @@ export function AppShell() {
   };
 
   const sendIdeaToBuild = async (idea: string) => {
-    if (!idea.trim()) return;
-    if (!buildId || !services) { setSettingsOpen(true); return; }
+    if (!idea.trim() || !buildId) return;
+    if (!services) {
+      // The user explicitly chose "Send to Build". Keep that intent while
+      // Settings is open instead of silently dropping the idea when no key exists.
+      setPendingBuildIdea(idea);
+      setSettingsOpen(true);
+      addAppLog({ level: "info", source: "Chat → Build", message: "Ide menunggu konfigurasi API key di Settings." });
+      return;
+    }
+    setPendingBuildIdea(null);
     setTab("build");
     addAppLog({ level: "info", source: "Chat → Build", message: "Ide dikirim ke Build Agent." });
     try {
@@ -201,6 +210,13 @@ export function AppShell() {
       });
     }
   };
+
+  useEffect(() => {
+    if (!services || !pendingBuildIdea) return;
+    const idea = pendingBuildIdea;
+    setPendingBuildIdea(null);
+    void sendIdeaToBuild(idea);
+  }, [services, pendingBuildIdea, buildId]);
 
   const tabs: { id: MainTab; label: string; icon: IconName }[] = [
     { id: "build", label: "Build", icon: "sparkles" },

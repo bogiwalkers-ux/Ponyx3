@@ -171,6 +171,29 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             }
 
             const navButtons = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"));
+            const chatNav = navButtons.find((button) => button.textContent?.trim() === "Chat");
+            if (!(chatNav instanceof HTMLButtonElement)) throw new Error("Chat navigation button is missing");
+            chatNav.click();
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            const activeChat = document.querySelector(".ponyx3-panel.is-visible .ob-chat");
+            const chatComposer = activeChat?.querySelector(".ob-composer textarea");
+            const chatSend = activeChat?.querySelector(".ob-composer-run-button[type=submit]");
+            if (!(chatComposer instanceof HTMLTextAreaElement) || !(chatSend instanceof HTMLButtonElement)) {
+              throw new Error("Chat tab is missing its message composer or send button");
+            }
+            chatComposer.value = "PONYX3 no-key composer smoke";
+            chatComposer.dispatchEvent(new Event("input", { bubbles: true }));
+            chatSend.click();
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            const chatSettings = document.querySelector(".ob-settings");
+            const retainedDraft = activeChat?.querySelector(".ob-composer textarea");
+            if (!chatSettings || !(retainedDraft instanceof HTMLTextAreaElement) || retainedDraft.value !== "PONYX3 no-key composer smoke") {
+              throw new Error("Chat composer did not preserve its draft while requesting API key setup");
+            }
+            chatSettings.querySelector("header .ob-icon-button")?.click();
+            const buildNav = navButtons.find((button) => button.textContent?.trim() === "Build");
+            buildNav?.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
             const toolsNav = navButtons.find((button) => button.textContent?.trim() === "Tools");
             if (!(toolsNav instanceof HTMLButtonElement)) {
               throw new Error("Tools navigation button is missing");

@@ -17,6 +17,7 @@ export class PackageResearchAdapter implements PackageResearchPort {
     private readonly http: HttpClient,
     private readonly clock: Clock,
     private readonly cacheTtlMs = 10 * 60 * 1_000,
+    private readonly maxCacheEntries = 100,
   ) {}
 
   async search(
@@ -75,10 +76,25 @@ export class PackageResearchAdapter implements PackageResearchPort {
     url: string,
     signal: AbortSignal,
   ): Promise<Result<T, HttpError>> {
+    const now = this.clock.now();
+    for (const [key, entry] of this.cache) {
+      if (entry.expiresAt <= now) this.cache.delete(key);
+    }
     const cached = this.cache.get(url);
-    if (cached && cached.expiresAt > this.clock.now()) return ok(cached.value as T);
+    if (cached) {
+      // Refresh insertion order so the cache behaves as a small LRU.
+      this.cache.delete(url);
+      this.cache.set(url, cached);
+      return ok(cached.value as T);
+    }
     const response = await this.http.json<T>(url, { signal, timeoutMs: 10_000 });
     if (response.ok) {
+      const capacity = Math.max(1, Math.floor(this.maxCacheEntries));
+      while (this.cache.size >= capacity) {
+        const oldest = this.cache.keys().next().value;
+        if (oldest === undefined) break;
+        this.cache.delete(oldest);
+      }
       this.cache.set(url, {
         expiresAt: this.clock.now() + this.cacheTtlMs,
         value: response.value,
@@ -86,6 +102,21 @@ export class PackageResearchAdapter implements PackageResearchPort {
     }
     return response;
   }
+}
+
+function isValidPackageName(value: string): boolean {
+  if (!value || value.length > 214 || value !== value.toLowerCase()) return false;
+  const segments = value.startsWith("@") ? value.slice(1).split("/") : [value];
+  if (segments.length !== (value.startsWith("@") ? 2 : 1)) return false;
+  if (segments.some((segment) =>
+    !segment ||
+    segment === "." ||
+    segment === ".." ||
+    segment.startsWith(".") ||
+    segment.startsWith("_") ||
+    !/^[a-z0-9][a-z0-9._~-]*$/.test(segment),
+  )) return false;
+  return value !== "node_modules" && value !== "favicon.ico";
 }
 
 function mapPackageSearch(item: RecordValue): PackageSearchResult {

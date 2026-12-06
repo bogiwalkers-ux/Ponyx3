@@ -75,7 +75,7 @@ describe("WebResearchAdapter", () => {
   it("rejects non-HTTP page schemes before network access", async () => {
     const fetcher = vi.fn();
     const result = await new WebResearchAdapter(new FetchHttpClient(fetcher)).read(
-      DEFAULT_SETTINGS.webSearch,
+      { ...DEFAULT_SETTINGS.webSearch, engine: "builtin" },
       ["file:///etc/passwd"],
       new AbortController().signal,
     );

@@ -140,17 +140,14 @@ export function AppShell() {
     // message appends cannot repopulate a project immediately after its reset.
     await services?.agent.cancelAndWait(projectId);
     if (chatId && chatId !== projectId) await services?.agent.cancelAndWait(chatId);
-    const projectReset = await runtime.session.resetConversation(projectId);
-    if (!projectReset.ok) {
-      window.alert(`Reset project gagal: ${projectReset.error.message}`);
-      return;
+    const conversationsToReset = [projectId];
+    if (chatId && database.conversations[chatId] && chatId !== projectId) {
+      conversationsToReset.push(chatId);
     }
-    if (chatId && database.conversations[chatId]) {
-      const chatReset = await runtime.session.resetConversation(chatId);
-      if (!chatReset.ok) {
-        window.alert(`File project sudah di-reset, tetapi riwayat Chat gagal dihapus: ${chatReset.error.message}`);
-        return;
-      }
+    const reset = await runtime.session.resetConversations(conversationsToReset);
+    if (!reset.ok) {
+      window.alert(`Reset project gagal. Tidak ada data yang diubah: ${reset.error.message}`);
+      return;
     }
     setAppLogs([]);
     window.localStorage.removeItem("ponyx3.logs.v1");

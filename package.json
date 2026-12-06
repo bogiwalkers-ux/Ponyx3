@@ -25,6 +25,7 @@
   ],
   "type": "module",
   "scripts": {
+    "predev": "node scripts/generate-virtual-self-source.mjs",
     "dev": "vite --host 0.0.0.0 --port 8080",
     "build": "vite build",
     "build:budget": "node scripts/check-bundle-budget.mjs",
@@ -43,7 +44,8 @@
     "tauri:ios:build": "tauri ios build",
     "tauri:android:dev": "tauri android dev",
     "tauri:android:build": "tauri android build",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "prebuild": "node scripts/generate-virtual-self-source.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.58",

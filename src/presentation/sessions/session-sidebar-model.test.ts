@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ConversationId } from "@/domain/conversation";
 import type { PersistedConversation } from "@/infrastructure/persistence";
-import { sortSidebarConversations } from "./session-sidebar-model";
+import { groupSidebarConversations, sortSidebarConversations } from "./session-sidebar-model";
 
 function project(id: string, pinned: boolean, updatedAt: number): PersistedConversation {
   return {
@@ -44,5 +44,17 @@ describe("sortSidebarConversations", () => {
     sortSidebarConversations(source);
 
     expect(source).toEqual(original);
+  });
+});
+
+describe("groupSidebarConversations", () => {
+  it("keeps archived projects out of the active list and available in the archive list", () => {
+    const groups = groupSidebarConversations([
+      project("active", false, 10),
+      { ...project("archived", false, 20), conversation: { ...project("archived", false, 20).conversation, archived: true } },
+    ]);
+
+    expect(groups.active.map((item) => item.conversation.id)).toEqual(["active"]);
+    expect(groups.archived.map((item) => item.conversation.id)).toEqual(["archived"]);
   });
 });

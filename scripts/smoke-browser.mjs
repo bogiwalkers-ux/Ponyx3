@@ -214,16 +214,44 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             }
             filesCard.click();
             await new Promise((resolve) => setTimeout(resolve, 3000));
-            if (!document.querySelector(".cm-editor") || !document.querySelector(".ob-file-tree")) {
+            const editorContent = document.querySelector(".cm-content");
+            if (!document.querySelector(".cm-editor") || !document.querySelector(".ob-file-tree") || !(editorContent instanceof HTMLElement)) {
               throw new Error("Imported project did not open the code editor");
             }
+            // Make a real CodeMirror edit and verify it is committed to the project before leaving the editor.
+            editorContent.focus();
+            const selection = window.getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(editorContent);
+            range.collapse(false);
+            selection?.removeAllRanges();
+            selection?.addRange(range);
+            if (!document.execCommand("insertText", false, "\\n<!-- PONYX3 persisted edit -->")) {
+              throw new Error("Browser could not type into the CodeMirror editor");
+            }
+            await new Promise((resolve) => setTimeout(resolve, 1400));
             const previewNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
               .find((button) => button.textContent?.trim() === "Preview");
             previewNav?.click();
+            await new Promise((resolve) => setTimeout(resolve, 1400));
+            let localPreview = document.querySelector(".ob-local-preview iframe");
+            if (!(localPreview instanceof HTMLIFrameElement) ||
+                !localPreview.getAttribute("srcdoc")?.includes("PONYX3 Smoke Test") ||
+                !localPreview.getAttribute("srcdoc")?.includes("PONYX3 persisted edit")) {
+              throw new Error("Manual CodeMirror edit was not saved into the live static HTML preview");
+            }
+            toolsNav.click();
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            const filesCardAfterPreview = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
+              .find((button) => button.textContent?.includes("Files & Code Editor"));
+            if (!(filesCardAfterPreview instanceof HTMLButtonElement)) {
+              throw new Error("Files & Code Editor card disappeared after preview navigation");
+            }
+            filesCardAfterPreview.click();
             await new Promise((resolve) => setTimeout(resolve, 1200));
-            const localPreview = document.querySelector(".ob-local-preview iframe");
-            if (!(localPreview instanceof HTMLIFrameElement) || !localPreview.getAttribute("srcdoc")?.includes("PONYX3 Smoke Test")) {
-              throw new Error("Imported static HTML preview did not load without an AI provider");
+            const reopenedEditor = document.querySelector(".cm-content");
+            if (!(reopenedEditor instanceof HTMLElement) || !reopenedEditor.textContent?.includes("PONYX3 persisted edit")) {
+              throw new Error("Manual CodeMirror edit was not retained after closing and reopening the editor");
             }
             const logsCard = Array.from(document.querySelectorAll(".ponyx3-tool-card")).find((button) => button.textContent?.includes("Logs & Diagnostics"));
             logsCard?.click();

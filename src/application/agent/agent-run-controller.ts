@@ -338,7 +338,7 @@ function isProjectMutationTool(toolName: string): boolean {
 
 function hasConsoleProblems(output: ToolExecutionResult): boolean {
   if (!output.ok) {
-    return output.error.code === "preview.compile-failed";
+    return output.error.code === "preview.compile-failed" || output.error.code === "preview.no-entry";
   }
   const value = output.value;
   if (!isJsonRecord(value)) return false;

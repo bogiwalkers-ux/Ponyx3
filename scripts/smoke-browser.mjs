@@ -195,8 +195,8 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               throw new Error("Chat composer did not preserve its draft while requesting API key setup");
             }
             chatSettings.querySelector("header .ob-icon-button")?.click();
-            const buildNav = navButtons.find((button) => button.textContent?.trim() === "Build");
-            buildNav?.click();
+            const returnToBuildNav = navButtons.find((button) => button.textContent?.trim() === "Build");
+            returnToBuildNav?.click();
             await new Promise((resolve) => setTimeout(resolve, 100));
             const toolsNav = navButtons.find((button) => button.textContent?.trim() === "Tools");
             if (!(toolsNav instanceof HTMLButtonElement)) {

@@ -297,7 +297,7 @@ describe("AgentRunController", () => {
         { type: "finish", reason: "tool-calls" },
       ],
       [{ type: "finish", reason: "stop" }],
-      [{ type: "text-delta", delta: "Saved the page. Preview verification was unavailable." }],
+      [{ type: "text-delta", delta: "Saved the page. Preview verification was unavailable." }, { type: "finish", reason: "stop" }],
     ]);
     const writeFile = vi.fn(async () => ({ ok: true as const, value: { revision: 2 } }));
     const checkConsole = vi.fn(async () => ({

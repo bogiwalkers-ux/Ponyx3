@@ -198,15 +198,20 @@ describe("AgentRunController", () => {
   });
 
   it("fails instead of reporting success when the provider ends without a finish event", async () => {
-    const model = new ScriptedModel([[]]);
+    const model = new ScriptedModel([[
+      { type: "text-delta", delta: "Partial answer before stream ended" },
+    ]]);
     const controller = new AgentRunController(
       model,
       new ToolRegistry(),
       new SequentialIdGenerator(),
       new FixedClock(100),
     );
+    const persistedMessages: unknown[] = [];
 
-    const result = await controller.run([]);
+    const result = await controller.run([], {
+      onMessage: (message) => persistedMessages.push(message),
+    });
 
     expect(result.state).toMatchObject({
       status: "failed",
@@ -215,6 +220,11 @@ describe("AgentRunController", () => {
         message: "The AI provider ended the response without a finish event.",
       },
     });
+    expect(result.messages[0]).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "Partial answer before stream ended" }],
+    });
+    expect(persistedMessages).toEqual(result.messages);
   });
 
   it("preserves partial assistant output when the provider stream throws", async () => {

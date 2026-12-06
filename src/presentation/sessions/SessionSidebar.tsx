@@ -14,6 +14,7 @@ export function SessionSidebar({
   hiddenConversationId,
   activeProjectId,
   onResetProject,
+  onConversationDeleted,
 }: {
   readonly collapsed: boolean;
   readonly onCollapsedChange: (collapsed: boolean) => void;
@@ -23,6 +24,7 @@ export function SessionSidebar({
   readonly hiddenConversationId?: ConversationId | null;
   readonly activeProjectId?: ConversationId | null;
   readonly onResetProject?: (id: ConversationId) => void;
+  readonly onConversationDeleted?: (id: ConversationId) => void;
 }) {
   const { database, runtime } = useApplication();
   const t = useT();
@@ -229,7 +231,12 @@ export function SessionSidebar({
                 </button>
                 <button className="is-danger" onClick={() => {
                   setOpenMenuId(null);
-                  void runtime.session.deleteConversation(conversation.id);
+                  void runtime.session.deleteConversation(conversation.id).then((result) => {
+                    if (result.ok) onConversationDeleted?.(conversation.id);
+                    else window.alert(`Could not delete project: ${result.error.message}`);
+                  }).catch((error: unknown) => {
+                    window.alert(`Could not delete project: ${error instanceof Error ? error.message : String(error)}`);
+                  });
                 }}>
                   <Icon name="trash" size={15} />{t.sidebar.delete}
                 </button>

@@ -66,6 +66,19 @@ describe("ProjectWorkspace", () => {
     expect(workspace.revision).toBe(1);
   });
 
+  it("rejects a patch search that matches more than one location", () => {
+    const workspace = new ProjectWorkspace();
+    workspace.apply([{ type: "write-file", path: "src/App.tsx", content: "const a = 1;\\nconst b = 1;" }]);
+
+    const result = workspace.apply([
+      { type: "patch-file", path: "src/App.tsx", patches: [{ search: "1", replace: "2" }] },
+    ]);
+
+    expect(result).toMatchObject({ ok: false, error: { code: "patch-ambiguous" } });
+    expect(workspace.read("src/App.tsx")).toEqual({ ok: true, value: "const a = 1;\\nconst b = 1;" });
+    expect(workspace.revision).toBe(1);
+  });
+
   it("rejects an empty patch search without changing the file", () => {
     const workspace = new ProjectWorkspace();
     workspace.apply([{ type: "write-file", path: "src/App.tsx", content: "existing" }]);

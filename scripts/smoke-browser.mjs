@@ -630,7 +630,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 if (drawerToggle.getAttribute("aria-expanded") !== "true") drawerToggle.click();
                 let importedProjectRow = null;
                 for (let attempt = 0; attempt < 30; attempt += 1) {
-                  importedProjectRow = document.querySelector(".ob-session");
+                  importedProjectRow = document.querySelector(".ob-session.is-active");
                   if (importedProjectRow) break;
                   await new Promise((resolve) => setTimeout(resolve, 100));
                 }
@@ -638,7 +638,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                   throw new Error("Imported project is missing from the drawer before reset: " + JSON.stringify({
                     drawerExpanded: drawerToggle.getAttribute("aria-expanded"),
                     sidebarCollapsed: Boolean(document.querySelector(".ob-sidebar-collapsed")),
-                    rows: Array.from(document.querySelectorAll(".ob-session")).map((item) => item.textContent?.trim()),
+                    rows: Array.from(document.querySelectorAll(".ob-session")).map((item) => ({ active: item.classList.contains("is-active"), title: item.textContent?.trim() })),
                     activeTitle: document.querySelector(".ob-chat-header strong")?.textContent,
                   }));
                 }

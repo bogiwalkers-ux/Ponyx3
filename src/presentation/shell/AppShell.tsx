@@ -294,7 +294,7 @@ export function AppShell() {
         <section className={`ponyx3-panel ponyx3-workspace-panel ${tab === "preview" ? "is-visible" : "is-hidden"}`}>
           <Suspense fallback={<div className="ob-center">Loading preview…</div>}>
             {buildConversation && hasWorkspace(buildConversation) ? (
-              <WorkspacePanel active initialMode="preview" initialShowConsole={openRuntimeConsole} conversation={buildConversation} onElementSelected={(selection) => setSelectedElements((current) => ({ ...current, [selection.conversationId]: selection }))} onElementPrompt={(request) => { setSelectedElements((current) => ({ ...current, [request.conversationId]: null })); setElementPromptRequest(request); }} />
+              <WorkspacePanel active initialMode="preview" initialShowConsole={openRuntimeConsole} onConsoleVisibilityChange={setOpenRuntimeConsole} conversation={buildConversation} onElementSelected={(selection) => setSelectedElements((current) => ({ ...current, [selection.conversationId]: selection }))} onElementPrompt={(request) => { setSelectedElements((current) => ({ ...current, [request.conversationId]: null })); setElementPromptRequest(request); }} />
             ) : <div className="ob-center"><h2>Belum ada project</h2><p>Mulai dari tab Build untuk membuat project pertamamu.</p></div>}
           </Suspense>
         </section>

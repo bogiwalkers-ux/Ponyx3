@@ -341,7 +341,36 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 if (!(editor instanceof HTMLElement) || !editor.textContent?.includes("PONYX3 persisted edit")) {
                   throw new Error("Manual file edit did not survive page reload");
                 }
-                return "PONYX3 app and edited project survived reload";
+
+                // Reset is a project operation, not deletion. Verify it clears the imported
+                // workspace while keeping the project entry available in the drawer.
+                const projectMenu = document.querySelector(".ob-session-menu summary");
+                if (!(projectMenu instanceof HTMLElement)) throw new Error("Project actions menu is missing");
+                projectMenu.click();
+                const resetButton = Array.from(document.querySelectorAll(".ob-popover button"))
+                  .find((button) => button.textContent?.trim() === "Reset Project");
+                if (!(resetButton instanceof HTMLButtonElement)) throw new Error("Reset Project action is missing");
+                window.confirm = () => true;
+                resetButton.click();
+                const buildNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
+                  .find((button) => button.textContent?.trim() === "Build");
+                buildNav?.click();
+                await new Promise((resolve) => setTimeout(resolve, 250));
+                toolsNav.click();
+                let resetFilesCard = null;
+                for (let attempt = 0; attempt < 60; attempt += 1) {
+                  resetFilesCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
+                    .find((button) => button.textContent?.includes("Files & Code Editor")) ?? null;
+                  if (resetFilesCard instanceof HTMLButtonElement && resetFilesCard.disabled) break;
+                  await new Promise((resolve) => setTimeout(resolve, 200));
+                }
+                if (!(resetFilesCard instanceof HTMLButtonElement) || !resetFilesCard.disabled) {
+                  throw new Error("Reset Project did not clear the imported workspace");
+                }
+                if (document.querySelectorAll(".ob-session").length !== 1) {
+                  throw new Error("Reset Project deleted or duplicated the project instead of clearing it");
+                }
+                return "PONYX3 project edit survived reload and Reset Project cleared its workspace";
               })()`,
               returnByValue: true,
               awaitPromise: true,

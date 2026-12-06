@@ -221,7 +221,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             }
 
             // Import a real, harmless ZIP fixture to exercise the project pipeline without an AI provider.
-            const zipBase64 = "UEsDBBQAAAAIADVUhl0Si7LXyAAAADYBAAAKAAAAaW5kZXguaHRtbG2QMW/DIBCF/8qVvUZVlgxnlu5t1WRoR4IvNjUYBOdK/ve9mGTrguB70nufwKchOd4ywcQxGLyfZAeDkdiCm2ypxL1a+fp8VAbZcyDz8f72/XWAU0wzwZkqo24BBr/MUCj0qvIWqE5ErGAqdO1VpxvrXK1SpdvOJQ2brFm/yPLLf9VC8bIypwX80CsWqMxr8G6GSKhbZDDvaVol/JTmDXU26OO445DGpKAWd9O4Pbr6O4pEdcVnfgQ25+5nd2tcLk1MN0u9f9AfUEsDBBQAAAAIADVUhl3aZw+mgAAAAKgAAAAGAAAAYXBwLmpzdYxBCsMgEAC/suxJofgBSaEtOQR6ywuCLkVM3KJrbCn9e80DehsGZjy7ulES8yAZVzrw+p68QqEiqM3i/bh3eQ9FKFFW6NbgIp5AaRjO8AH/78D1GAi95MapxwID4NQpL04CJ2icY0ELX22hheS5mWemPVC7lEIybxypN5Ir2R9QSwMEFAAAAAgANVSGXdQOjXBCAAAAQgAAAAoAAABzdHlsZXMuY3NzS8pPqVSoVkjLzyvRTUvMzcyptFIoTswr1i1OLcpMs1aoVVDOLy0BqkjOz8kvslIoSk/SMDTSUTA20VEwNdMEKgAAUEsDBBQAAAAIADVUhl3WK3OIYAAAAGoAAAAIAAAAbG9nby5zdmcdjFEKgzAQBa+yvAO422p/JMlHrxJTDURTEnHT26uFBwPD8Ew9Zmpr2qrFsu/fkVlVO+27XGZ+ighfBeiIQd+5WQgJPe7BGR+LT4H8pV8g//ujWAygT0zJooQJ7Mx94U5QSwECFAMUAAAACAA1VIZdEouy18gAAAA2AQAACgAAAAAAAAAAAAAAgAEAAAAAaW5kZXguaHRtbFBLAQIUAxQAAAAIADVUhl3aZw+mgAAAAKgAAAAGAAAAAAAAAAAAAACAAfAAAABhcHAuanNQSwECFAMUAAAACAA1VIZd1A6NcEIAAABCAAAACgAAAAAAAAAAAAAAgAGUAQAAc3R5bGVzLmNzc1BLAQIUAxQAAAAIADVUhl3WK3OIYAAAAGoAAAAIAAAAAAAAAAAAAACAAf4BAABsb2dvLnN2Z1BLBQYAAAAABAAEANoAAACEAgAAAAA=";
+            const zipBase64 = "UEsDBBQAAAAIAGZUhl0Si7LXyAAAADYBAAAKAAAAaW5kZXguaHRtbG2QMW/DIBCF/8qVvUZVlgxnlu5t1WRoR4IvNjUYBOdK/ve9mGTrguB70nufwKchOd4ywcQxGLyfZAeDkdiCm2ypxL1a+fp8VAbZcyDz8f72/XWAU0wzwZkqo24BBr/MUCj0qvIWqE5ErGAqdO1VpxvrXK1SpdvOJQ2brFm/yPLLf9VC8bIypwX80CsWqMxr8G6GSKhbZDDvaVol/JTmDXU26OO445DGpKAWd9O4Pbr6O4pEdcVnfgQ25+5nd2tcLk1MN0u9f9AfUEsDBBQAAAAIAGZUhl3yOMk5uQAAAEcBAAAGAAAAYXBwLmpzldCxCgIxDAbgVwmZWtFb3DwUVBwEnXyCow1STpujyXmK+O62Kjg5uIVAvvz8nl1/pqjVkXRzojKubltvUEkUbdV4v7nk5S6IUqRk0J2Ca3EMxsJ8AXfwvwTuC6B01TXHfKwwB9zmKTVOA0cYOLWCNQwheh6qrkmF6Vh0TyLNkcwdhPvkaAbYcbxdp5Mu0SXQMJEzt5RTFH72T4bHGHCEtoaH/X5+o0sR0kOBc1JNPdW/4U89rzKMrZ9QSwMEFAAAAAgAZlSGXdQOjXBCAAAAQgAAAAoAAABzdHlsZXMuY3NzS8pPqVSoVkjLzyvRTUvMzcyptFIoTswr1i1OLcpMs1aoVVDOLy0BqkjOz8kvslIoSk/SMDTSUTA20VEwNdMEKgAAUEsDBBQAAAAIAGZUhl3WK3OIYAAAAGoAAAAIAAAAbG9nby5zdmcdjFEKgzAQBa+yvAO422p/JMlHrxJTDURTEnHT26uFBwPD8Ew9Zmpr2qrFsu/fkVlVO+27XGZ+ighfBeiIQd+5WQgJPe7BGR+LT4H8pV8g//ujWAygT0zJooQJ7Mx94U5QSwECFAMUAAAACABmVIZdEouy18gAAAA2AQAACgAAAAAAAAAAAAAAgAEAAAAAaW5kZXguaHRtbFBLAQIUAxQAAAAIAGZUhl3yOMk5uQAAAEcBAAAGAAAAAAAAAAAAAACAAfAAAABhcHAuanNQSwECFAMUAAAACABmVIZd1A6NcEIAAABCAAAACgAAAAAAAAAAAAAAgAHNAQAAc3R5bGVzLmNzc1BLAQIUAxQAAAAIAGZUhl3WK3OIYAAAAGoAAAAIAAAAAAAAAAAAAACAATcCAABsb2dvLnN2Z1BLBQYAAAAABAAEANoAAAC9AgAAAAA=";
             const zipBytes = Uint8Array.from(atob(zipBase64), (character) => character.charCodeAt(0));
             const zipFile = new File([zipBytes], "pony-smoke.zip", { type: "application/zip" });
             const transfer = new DataTransfer();
@@ -260,7 +260,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             let localPreview = null;
             let previewInteraction = null;
             const onPreviewSmokeMessage = (event) => {
-              if (event.source === localPreview?.contentWindow && event.data?.source === "ponyx3-preview-smoke") {
+              if (event.source === document.querySelector(".ob-local-preview iframe")?.contentWindow && event.data?.source === "ponyx3-preview-smoke") {
                 previewInteraction = event.data;
               }
             };

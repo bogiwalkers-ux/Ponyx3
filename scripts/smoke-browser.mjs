@@ -704,7 +704,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 }
                 otherProjectFilesCard.click();
                 const otherProjectEditor = await waitFor(".ponyx3-tools-editor .ob-file-tree");
-                if (!(otherProjectEditor instanceof HTMLElement) || !otherProjectEditor.textContent?.includes("src/main.tsx")) {
+                if (!(otherProjectEditor instanceof HTMLElement) || !Array.from(otherProjectEditor.querySelectorAll(".ob-file-tree-main")).some((entry) => entry.getAttribute("title") === "src/main.tsx")) {
                   throw new Error("Reset Project removed the unrelated React project's imported source files");
                 }
                 return "PONYX3 project edit survived reload; Reset cleared only the selected workspace and preserved another project's source files";

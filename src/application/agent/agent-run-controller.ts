@@ -82,7 +82,7 @@ export class AgentRunController {
         this.change(transitionAgentRun(this.state, { type: "stream-started" }), observer);
 
         const assistantContent: AssistantContent[] = [];
-        const finishReason: { value: "stop" | "tool-calls" | "length" } = { value: "stop" };
+        const finishReason: { value: "stop" | "tool-calls" | "length" | null } = { value: null };
         await withActionDeadline(this.abortController.signal, async (signal) => {
           for await (const event of this.model.stream({
             systemPrompt: options.systemPrompt,
@@ -109,6 +109,10 @@ export class AgentRunController {
             }
           }
         });
+
+        if (finishReason.value === null) {
+          throw new Error("The AI provider ended the response without a finish event.");
+        }
 
         const calls = assistantContent.filter(
           (block): block is Extract<AssistantContent, { type: "tool-call" }> =>

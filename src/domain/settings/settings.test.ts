@@ -32,10 +32,19 @@ describe("settings domain", () => {
 
   it("exposes verified OpenRouter free presets for coding and chat", () => {
     expect(OPENROUTER_FREE_MODELS.map((model) => model.id)).toEqual([
-      "particle-ai/particle-1:free",
-      "recursive/flint-v1.1:free",
+      "nvidia/nemotron-3.5-lightning:free",
+      "nvidia/nemotron-3-ultra-550b-a55b-20260604:free",
       "baidu/ernie-5.5-flash-preview:free",
     ]);
+  });
+
+  it("migrates saved Particle and Flint OpenRouter selections to Nemotron Lightning", () => {
+    for (const oldModel of ["particle-ai/particle-1:free", "recursive/flint-v1.1:free"]) {
+      expect(normalizeSettings({
+        ...DEFAULT_SETTINGS,
+        ai: { apiType: "openai-compatible", apiKey: "test-key", apiBaseUrl: "https://openrouter.ai/api/v1", model: oldModel },
+      }).ai.model).toBe("nvidia/nemotron-3.5-lightning:free");
+    }
   });
 
   it("preserves the Vercel AI Gateway provider and selected model", () => {

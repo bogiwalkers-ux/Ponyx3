@@ -7,8 +7,8 @@ export type LanguagePreference = "system" | "zh" | "en";
 export type ThemePreference = "system" | "light" | "dark";
 
 export const OPENROUTER_FREE_MODELS = [
-  { id: "particle-ai/particle-1:free", label: "Particle-1 (Free) — Recommended for Build" },
-  { id: "recursive/flint-v1.1:free", label: "Flint 1.1 (Free) — Coding & bug fixes" },
+  { id: "nvidia/nemotron-3.5-lightning:free", label: "Nemotron 3.5 Lightning (Free) — Build & agent execution" },
+  { id: "nvidia/nemotron-3-ultra-550b-a55b-20260604:free", label: "Nemotron 3 Ultra (Free) — Advanced reasoning & orchestration" },
   { id: "baidu/ernie-5.5-flash-preview:free", label: "ERNIE 5.5 Flash Preview (Free) — Chat & planning" },
 ] as const;
 
@@ -99,6 +99,11 @@ export function normalizeSettings(settings: AppSettings | SettingsInput): AppSet
     !ai.apiKey.trim() && !ai.apiBaseUrl.trim() && !ai.model.trim()
     ? DEFAULT_SETTINGS.ai
     : ai;
+  // Replace the two retired, slow free presets in existing browser settings.
+  const migratedAi = effectiveAi.apiType === "openai-compatible" &&
+    ["particle-ai/particle-1:free", "recursive/flint-v1.1:free"].includes(effectiveAi.model)
+    ? { ...effectiveAi, model: OPENROUTER_FREE_MODELS[0].id }
+    : effectiveAi;
   const webSearch = { ...DEFAULT_SETTINGS.webSearch, ...settings.webSearch };
   const assetSearch = { ...DEFAULT_SETTINGS.assetSearch, ...settings.assetSearch };
   const system = { ...DEFAULT_SETTINGS.system, ...settings.system };
@@ -106,10 +111,10 @@ export function normalizeSettings(settings: AppSettings | SettingsInput): AppSet
 
   return {
     ai: {
-      apiType: enumOr(effectiveAi.apiType, ["openai-compatible", "openai", "anthropic", "google", "vercel-gateway"], DEFAULT_SETTINGS.ai.apiType),
-      apiKey: stringOrDefault(effectiveAi.apiKey, DEFAULT_SETTINGS.ai.apiKey).trim(),
-      apiBaseUrl: trimTrailingSlash(stringOrDefault(effectiveAi.apiBaseUrl, DEFAULT_SETTINGS.ai.apiBaseUrl).trim()),
-      model: stringOrDefault(effectiveAi.model, DEFAULT_SETTINGS.ai.model).trim(),
+      apiType: enumOr(migratedAi.apiType, ["openai-compatible", "openai", "anthropic", "google", "vercel-gateway"], DEFAULT_SETTINGS.ai.apiType),
+      apiKey: stringOrDefault(migratedAi.apiKey, DEFAULT_SETTINGS.ai.apiKey).trim(),
+      apiBaseUrl: trimTrailingSlash(stringOrDefault(migratedAi.apiBaseUrl, DEFAULT_SETTINGS.ai.apiBaseUrl).trim()),
+      model: stringOrDefault(migratedAi.model, DEFAULT_SETTINGS.ai.model).trim(),
     },
     webSearch: {
       engine: enumOr(webSearch.engine, ["tavily", "firecrawl", "builtin", "disabled"], DEFAULT_SETTINGS.webSearch.engine),

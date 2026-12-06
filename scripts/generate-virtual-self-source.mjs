@@ -13,7 +13,7 @@ const TEXT_EXTENSIONS = new Set([
 ]);
 const ROOT_FILES = new Set([
   ".gitignore", "index.html", "netlify.toml", "package.json",
-  "tsconfig.json", "vite.config.ts", "vitest.config.ts", "README.md",
+  "tsconfig.json", "vite.config.ts", "vitest.config.ts", "README.md", "package-lock.json",
 ]);
 const INCLUDED_DIRECTORIES = [
   ".github/workflows/",

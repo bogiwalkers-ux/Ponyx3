@@ -11,9 +11,13 @@ const TEXT_EXTENSIONS = new Set([
   ".lock", ".svg", ".toml", ".ts", ".tsx", ".txt", ".vue", ".yaml", ".yml",
 ]);
 const ROOT_FILES = new Set([
-  ".gitignore", "index.html", "netlify.toml", "package.json",
-  "package-lock.json", "tsconfig.json", "vite.config.ts",
-  "vitest.config.ts", "README.md",
+  ".gitignore", ".nvmrc", "CHANGELOG.md", "CODE_OF_CONDUCT.md",
+  "CONTRIBUTING.md", "DEPLOYMENT-TEST-REPORT.md", "LICENSE",
+  "NETLIFY-DEPLOY.md", "PONYX3-HYBRID-STATUS.md", "PONYX3-README.md",
+  "PONYX3-V7-CHANGELOG.md", "README.md", "README.zh-CN.md",
+  "SECURITY.md", "SUPPORT.md", "components.json", "index.html",
+  "netlify.toml", "package.json", "package-lock.json", "pnpm-workspace.yaml",
+  "tsconfig.json", "tsconfig.node.json", "vite.config.ts", "vitest.config.ts",
 ]);
 const INCLUDED_DIRECTORIES = [
   ".github/workflows/",

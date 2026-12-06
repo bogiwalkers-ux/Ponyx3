@@ -57,7 +57,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
       refreshServices();
       onClose();
     } catch {
-      setSaveError("Pengaturan gagal disimpan. Coba lagi.");
+      setSaveError(t.settings.saveFailed);
     } finally {
       setSaving(false);
     }

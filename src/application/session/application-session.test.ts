@@ -305,7 +305,7 @@ describe("ApplicationSession", () => {
     ]);
     expect(session.snapshot().conversations[source.value].project.files["src/App.vue" as ProjectPath])
       .toBe("<template>Source</template>");
-    expect(session.snapshot().conversations[forked.value].project.files["src/App.vue"])
+    expect(session.snapshot().conversations[forked.value].project.files["src/App.vue" as ProjectPath])
       .toBe("<template>Fork</template>");
   });
 

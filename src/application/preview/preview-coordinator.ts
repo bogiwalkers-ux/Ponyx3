@@ -153,6 +153,29 @@ export class PreviewCoordinator {
     });
   }
 
+  /**
+   * Forget a conversation's preview epoch after its project revision is reset.
+   * Without this, a fresh revision 1 would be rejected as stale after a prior
+   * build had reached revision 2 or higher.
+   */
+  clearConversation(conversationId: string): void {
+    const scope = conversationId;
+    this.currentByScope.delete(scope);
+    for (const key of this.states.keys()) {
+      if (parseKey(key).scope === scope) this.states.delete(key);
+    }
+    for (const key of this.waiters.keys()) {
+      if (parseKey(key).scope === scope) {
+        const revision = parseKey(key).revision;
+        this.settleWaiters(key, err({
+          code: "aborted",
+          revision,
+          message: "Preview state was cleared because the project was reset",
+        }));
+      }
+    }
+  }
+
   state(target?: PreviewTarget): PreviewRevisionState | null {
     if (target !== undefined) return this.states.get(keyOf(target)) ?? null;
     const globalRevision = this.currentByScope.get(GLOBAL_SCOPE);

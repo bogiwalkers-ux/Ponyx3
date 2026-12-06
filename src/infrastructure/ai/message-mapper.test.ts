@@ -34,7 +34,7 @@ describe("AI SDK message mapper", () => {
         { type: "reasoning", text: "Check the rendered page" },
         { type: "tool-call", toolCallId: realCallId },
       ] });
-      expect(mapped[2]).toMatchObject({ content: expect.stringContaining('"status":"ready"') });
+      expect(mapped[1]).toMatchObject({ content: expect.stringContaining('"status":"ready"') });
     },
   );
 
@@ -76,14 +76,13 @@ describe("AI SDK message mapper", () => {
       },
     ];
 
-    const mapped = mapDomainMessages(messages, "openai", "System prompt");
+    const mapped = mapDomainMessages(messages, "openai");
     expect(mapped.map((message) => message.role)).toEqual([
-      "system",
       "user",
       "assistant",
       "tool",
     ]);
-    expect(mapped[1]).toMatchObject({
+    expect(mapped[0]).toMatchObject({
       role: "user",
       content: [
         { type: "text", text: "Inspect" },
@@ -98,7 +97,7 @@ describe("AI SDK message mapper", () => {
         { type: "tool-call", toolCallId: callId, toolName: "list_files" },
       ],
     });
-    expect(mapped[3]).toMatchObject({
+    expect(mapped[2]).toMatchObject({
       role: "tool",
       content: [{ type: "tool-result", toolCallId: callId, output: { type: "json" } }],
     });

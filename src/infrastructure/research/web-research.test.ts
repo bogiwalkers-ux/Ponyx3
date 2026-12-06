@@ -61,6 +61,21 @@ describe("WebResearchAdapter", () => {
     );
   });
 
+  it("does not call external search providers when search is disabled or model-built-in", async () => {
+    const fetcher = vi.fn();
+    const adapter = new WebResearchAdapter(new FetchHttpClient(fetcher));
+    for (const engine of ["disabled", "builtin"] as const) {
+      const result = await adapter.search(
+        { ...DEFAULT_SETTINGS.webSearch, engine },
+        "current information",
+        5,
+        new AbortController().signal,
+      );
+      expect(result).toMatchObject({ ok: false, error: { code: "disabled" } });
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("does not read pages when web search is disabled", async () => {
     const fetcher = vi.fn();
     const result = await new WebResearchAdapter(new FetchHttpClient(fetcher)).read(

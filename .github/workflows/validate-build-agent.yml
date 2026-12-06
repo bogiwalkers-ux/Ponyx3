@@ -6,6 +6,7 @@ on:
       - fix/build-agent-action-timeout
       - feat/openrouter-free-model-presets
       - fix/preview-ready-handshake
+      - feat/faster-openrouter-free-models
 
 permissions:
   contents: read

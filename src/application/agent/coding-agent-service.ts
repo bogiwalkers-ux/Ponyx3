@@ -212,8 +212,12 @@ export class CodingAgentService {
         onStateChange: options.observer?.onStateChange,
         onDelta: options.observer?.onDelta,
         onMessage: (message) => {
-          persistChain = persistChain.then(() =>
-            this.session.appendConversationMessages(conversationId, [message]),
+          // Preserve the first persistence failure. Continuing the chain after a
+          // failed append could make a later successful write hide missing history.
+          persistChain = persistChain.then((previous) =>
+            previous.ok
+              ? this.session.appendConversationMessages(conversationId, [message])
+              : previous,
           );
           options.observer?.onMessage?.(message);
         },

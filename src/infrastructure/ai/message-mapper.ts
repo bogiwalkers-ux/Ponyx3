@@ -43,6 +43,12 @@ const PROVIDER_ATTACHMENT_CAPABILITIES: Readonly<
     images: true,
     fileMediaTypes: [],
   },
+  "vercel-gateway": {
+    // The two configured Gateway models are treated as text-only until their
+    // individual multimodal capabilities are verified.
+    images: false,
+    fileMediaTypes: [],
+  },
 };
 
 export function mapDomainMessages(

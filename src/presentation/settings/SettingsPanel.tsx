@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { MemoryId } from "@/domain/memory";
+import { OPENROUTER_FREE_MODELS } from "@/domain/settings";
 import type {
   AppSettings,
   AssetSearchEngine,
   LanguagePreference,
   ProviderType,
   ThemePreference,
-  OPENROUTER_FREE_MODELS,
   WebSearchEngine,
 } from "@/domain/settings";
 import { useApplication } from "../runtime";

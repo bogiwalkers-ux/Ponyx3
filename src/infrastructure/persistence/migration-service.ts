@@ -124,6 +124,59 @@ export function parseCurrentDatabase(raw: string): Result<AppDatabase, Migration
       message: "Current database has an unsupported schema version",
     });
   }
+  if (!isCurrentDatabaseShape(value)) {
+    return err({
+      code: "invalid-data",
+      source: "conversations",
+      message: "Current database has an invalid or incomplete structure",
+    });
+  }
   const database = value as AppDatabase;
   return ok({ ...database, settings: normalizeSettings(database.settings) });
+}
+
+
+function isCurrentDatabaseShape(value: unknown): value is AppDatabase {
+  if (!isRecord(value)) return false;
+  if (
+    typeof value.migratedAt !== "number" ||
+    !Number.isFinite(value.migratedAt) ||
+    !(value.activeConversationId === null || typeof value.activeConversationId === "string") ||
+    !isRecord(value.settings) ||
+    !isRecord(value.conversations) ||
+    !isRecord(value.snapshots) ||
+    !Array.isArray(value.memories)
+  ) return false;
+
+  for (const [id, persisted] of Object.entries(value.conversations)) {
+    if (!isRecord(persisted) || !isRecord(persisted.conversation) || !isRecord(persisted.project)) return false;
+    const conversation = persisted.conversation;
+    const project = persisted.project;
+    if (
+      conversation.id !== id ||
+      !Array.isArray(conversation.messages) ||
+      typeof conversation.projectRevision !== "number" ||
+      !Number.isFinite(conversation.projectRevision) ||
+      typeof conversation.template !== "string" ||
+      typeof project.revision !== "number" ||
+      !Number.isFinite(project.revision) ||
+      !isStringRecord(project.files) ||
+      !Array.isArray(project.directories) ||
+      !project.directories.every((path) => typeof path === "string") ||
+      typeof project.initialized !== "boolean"
+    ) return false;
+  }
+
+  for (const [id, snapshots] of Object.entries(value.snapshots)) {
+    if (!Array.isArray(snapshots) || !id) return false;
+  }
+  return value.activeConversationId === null || value.activeConversationId in value.conversations;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return isRecord(value) && Object.values(value).every((entry) => typeof entry === "string");
 }

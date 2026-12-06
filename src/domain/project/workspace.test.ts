@@ -114,6 +114,29 @@ describe("ProjectWorkspace", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it("rejects an oversized file without changing the workspace", () => {
+    const workspace = new ProjectWorkspace();
+    const result = workspace.apply([
+      { type: "write-file", path: "assets/huge.txt", content: "x".repeat(24 * 1024 * 1024 + 1) },
+    ]);
+    expect(result).toMatchObject({ ok: false, error: { code: "file-too-large" } });
+    expect(workspace.revision).toBe(0);
+    expect(workspace.snapshot().files.size).toBe(0);
+  });
+
+  it("rejects projects with more than 1,000 files atomically", () => {
+    const workspace = new ProjectWorkspace();
+    const operations = Array.from({ length: 1_001 }, (_, index) => ({
+      type: "write-file" as const,
+      path: `src/file-${index}.ts`,
+      content: "export {}",
+    }));
+    const result = workspace.apply(operations);
+    expect(result).toMatchObject({ ok: false, error: { code: "too-many-files" } });
+    expect(workspace.revision).toBe(0);
+    expect(workspace.snapshot().files.size).toBe(0);
+  });
+
   it("keeps empty directories as directories instead of fake files", () => {
     const imported = importLegacyProjectFiles({
       "src/components/": "",

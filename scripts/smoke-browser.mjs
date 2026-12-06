@@ -164,6 +164,13 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!settings || !apiKeyInput || !apiKeyStatus || !apiKeyStatus.textContent?.includes("API key belum diisi")) {
               throw new Error("Settings status missing: dialog=" + Boolean(settings) + ", keyInput=" + Boolean(apiKeyInput) + ", status=" + (apiKeyStatus?.textContent ?? "none"));
             }
+            const saveSettings = async (dialog) => {
+              const saveButton = dialog.querySelector("footer button.ob-primary-button");
+              if (!(saveButton instanceof HTMLButtonElement)) throw new Error("Settings save button is missing");
+              saveButton.click();
+              await new Promise((resolve) => setTimeout(resolve, 200));
+              if (document.querySelector(".ob-settings")) throw new Error("Settings did not close after saving");
+            };
             const clearApiKey = Array.from(settings.querySelectorAll("button")).find((button) => button.textContent?.trim() === "Hapus API key");
             if (!(clearApiKey instanceof HTMLButtonElement) || !clearApiKey.disabled) {
               throw new Error("Clear API key action should be present and disabled when no key is configured");
@@ -175,12 +182,31 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (clearApiKey.disabled) {
               throw new Error("Clear API key action did not enable after entering a test value");
             }
-            clearApiKey.click();
+            await saveSettings(settings);
+            settingsButton.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            const configuredSettings = document.querySelector(".ob-settings");
+            const configuredKeyInput = configuredSettings?.querySelector('input[type="password"]');
+            const configuredStatus = configuredSettings?.querySelector('[role="status"]');
+            const configuredClearButton = Array.from(configuredSettings?.querySelectorAll("button") ?? []).find((button) => button.textContent?.trim() === "Hapus API key");
+            if (!(configuredKeyInput instanceof HTMLInputElement) || configuredKeyInput.value !== "PONYX3-SMOKE-ONLY-NOT-A-REAL-KEY" || !configuredStatus?.textContent?.includes("API key terisi") || !(configuredClearButton instanceof HTMLButtonElement) || configuredClearButton.disabled) {
+              throw new Error("Saved API key did not persist in Settings");
+            }
+            configuredClearButton.click();
             await new Promise((resolve) => setTimeout(resolve, 50));
-            if (apiKeyInput.value !== "" || !clearApiKey.disabled || !apiKeyStatus.textContent?.includes("API key belum diisi")) {
+            if (configuredKeyInput.value !== "" || !configuredStatus.textContent?.includes("API key belum diisi")) {
               throw new Error("Clear API key action did not clear the field and restore the empty-key status");
             }
-            settings.querySelector("header .ob-icon-button")?.click();
+            await saveSettings(configuredSettings);
+            settingsButton.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            const clearedSettings = document.querySelector(".ob-settings");
+            const clearedKeyInput = clearedSettings?.querySelector('input[type="password"]');
+            const clearedStatus = clearedSettings?.querySelector('[role="status"]');
+            if (!(clearedKeyInput instanceof HTMLInputElement) || clearedKeyInput.value !== "" || !clearedStatus?.textContent?.includes("API key belum diisi")) {
+              throw new Error("Cleared API key was not persisted after saving Settings");
+            }
+            clearedSettings.querySelector("header .ob-icon-button")?.click();
             await new Promise((resolve) => setTimeout(resolve, 100));
             if (document.querySelector(".ob-settings")) {
               throw new Error("Settings close button did not close the dialog");

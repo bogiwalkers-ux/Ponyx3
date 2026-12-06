@@ -114,7 +114,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                 <button
                   type="button"
                   className="ob-secondary-button"
-                  disabled={!settings.ai.apiKey}
+                  disabled={!settings.ai.apiKey.trim()}
                   onClick={() => setSettings({ ...settings, ai: { ...settings.ai, apiKey: "" } })}
                 >
                   Hapus API key

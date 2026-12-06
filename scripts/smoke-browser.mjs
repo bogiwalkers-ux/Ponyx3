@@ -83,7 +83,7 @@ function dumpDom(targetUrl, chromePath) {
     const timeout = setTimeout(() => {
       child.kill("SIGTERM");
       done(reject, new Error(`Chrome timed out. stderr:\n${error}`));
-    }, 45_000);
+    }, 110_000);
     const done = (fn, value) => {
       if (settled) return;
       settled = true;
@@ -123,7 +123,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
     const timeout = setTimeout(() => {
       socket.close();
       reject(new Error("Timed out reading browser DOM"));
-    }, 40_000);
+    }, 100_000);
     socket.addEventListener("open", () => {
       socket.send(JSON.stringify({
         id: 1,
@@ -455,6 +455,37 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!remainingLogRows.some((row) => row.textContent?.includes("PONYX3 preview console smoke"))) {
               throw new Error("Logs clear action incorrectly removed preview diagnostics instead of only application logs");
             }
+
+            // Exercise the Sandpack/Vite React preview path as a separate no-key project.
+            let sandpackReady = false;
+            let sandpackInteraction = false;
+            const onSandpackSmokeMessage = (event) => {
+              if (event.data?.source !== "ponyx3-sandpack-smoke") return;
+              if (event.data.text === "React rendered") sandpackReady = true;
+              if (event.data.text === "React interaction works") sandpackInteraction = true;
+            };
+            window.addEventListener("message", onSandpackSmokeMessage);
+            toolsNav.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            const reactZipBase64 = "UEsDBBQAAAAIAFFWhl32TkzStwAAAP4AAAAKAAAAaW5kZXguaHRtbC1Pu24DMQz7FdVzLm7RpYPtT2gKZGlH1VJxQvw42Mol+fs6uSyESFEE5V6oRr0tDLPmFNwTGSm4zIoQZ2yd1Zuz/k0f5qkWzOzNKnxZalMDsRblMlwXIZ098SqRpwfZgRRRwTT1iIn92/51pKho4vB1+Pz5focjFlownuCY64md3ZbObjV+K92CI1lByJtWq457O3hwPTZZFO79vcmVzokN9Ba9sQNtRil77de7f7OOYYuzj0f/AVBLAwQUAAAACABRVoZd1xk0WGgAAACSAAAADAAAAHBhY2thZ2UuanNvbl2LSwqDMBCG7zLrJihSpK69SEj+RZBMhoyIIrm7RgqFbr/HSewSaCLJfOyDUcdBnF+MpryAXrShaMx8F73tbHeTAAEHsI9Qmk4qcH5t/vMNHmBCTj9Y27bNf+d6CNSXKG1/29EOVOsFUEsDBBQAAAAIAFFWhl2nhnOWZAEAAK4CAAAMAAAAc3JjL21haW4udHN4rVI9T8MwEN3zKw5PCWqbVl0QTSMB6tCBD7UMIMRgnGuxktiRfaGtqvx3nDi0bCxs53vv3b27sywrbQhWyAXBxugSmGljNgukh44gXIZwpTVB85szzHQZi0KiaunBplaCpFZwU1VhBMcAfNlRbXGx2aCg0KXnaYcACK0sgcGuyRw8tJMq07tRxY0rOqq0pXu0lm8xPILVtRF4DazS6rCfDi1XWcVFPrSlzpENgHBPDvazuAIZGswYNANglyyadV19v7B/eQ8kSzTOQt/cIi0VofniRejpA5iMx73kTHp2Ml3/DNXnRYHcnORd5WgAV+OT3iDVRsGfopbtnL+9d1GvSkouVZp8TtKnx4fXlyms+x3Aut1BEjsk+aiJ3BW0uiukyOfH/96sbI1yf+qdNrk9rbhJPcODSeydpEnc2Z4FTRCc/1KYaVGXrZkt0qLANrw9LLOQGYey6CIa+RuGiftQEKduEd9QSwECFAMUAAAACABRVoZd9k5M0rcAAAD+AAAACgAAAAAAAAAAAAAAgAEAAAAAaW5kZXguaHRtbFBLAQIUAxQAAAAIAFFWhl3XGTRYaAAAAJIAAAAMAAAAAAAAAAAAAACAAd8AAABwYWNrYWdlLmpzb25QSwECFAMUAAAACABRVoZdp4ZzlmQBAACuAgAADAAAAAAAAAAAAAAAgAFxAQAAc3JjL21haW4udHN4UEsFBgAAAAADAAMArAAAAP8CAAAAAA==";
+            const reactZipBytes = Uint8Array.from(atob(reactZipBase64), (character) => character.charCodeAt(0));
+            const reactZipFile = new File([reactZipBytes], "pony-react-smoke.zip", { type: "application/zip" });
+            const reactTransfer = new DataTransfer();
+            reactTransfer.items.add(reactZipFile);
+            const reactImportInput = document.querySelector(".ponyx3-tools-file-input");
+            if (!(reactImportInput instanceof HTMLInputElement)) throw new Error("React project ZIP import input is missing");
+            Object.defineProperty(reactImportInput, "files", { configurable: true, value: reactTransfer.files });
+            reactImportInput.dispatchEvent(new Event("change", { bubbles: true }));
+            await new Promise((resolve) => setTimeout(resolve, 1800));
+            const previewNavForReact = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
+              .find((button) => button.textContent?.trim() === "Preview");
+            previewNavForReact?.click();
+            for (let attempt = 0; attempt < 500 && (!sandpackReady || !sandpackInteraction); attempt += 1) {
+              await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+            window.removeEventListener("message", onSandpackSmokeMessage);
+            if (!sandpackReady) throw new Error("Sandpack React preview did not acknowledge a rendered app without an API key");
+            if (!sandpackInteraction) throw new Error("Sandpack React preview did not execute its app interaction without an API key");
 
             const buildNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
               .find((button) => button.textContent?.trim() === "Build");

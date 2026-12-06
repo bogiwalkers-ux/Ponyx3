@@ -181,8 +181,10 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!(chatComposer instanceof HTMLTextAreaElement) || !(chatSend instanceof HTMLButtonElement)) {
               throw new Error("Chat tab is missing its message composer or send button");
             }
-            chatComposer.value = "PONYX3 no-key composer smoke";
-            chatComposer.dispatchEvent(new Event("input", { bubbles: true }));
+            chatComposer.focus();
+            if (!document.execCommand("insertText", false, "PONYX3 no-key composer smoke")) {
+              throw new Error("Browser could not type into the Chat composer");
+            }
             chatSend.click();
             await new Promise((resolve) => setTimeout(resolve, 150));
             const chatSettings = document.querySelector(".ob-settings");

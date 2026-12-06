@@ -5,6 +5,7 @@ import {
   infraRetryDelayMs,
   PREVIEW_INFRA_MAX_RETRIES,
   PREVIEW_INFRA_RETRY_BACKOFF_MS,
+  shouldRetryPreviewStartup,
 } from "./preview-stability";
 
 describe("preview stability helpers", () => {
@@ -23,6 +24,13 @@ describe("preview stability helpers", () => {
     expect(canCommitPreviewDocument("failed")).toBe(false);
     expect(canCommitPreviewDocument("ready")).toBe(false);
     expect(canCommitPreviewDocument(undefined)).toBe(false);
+  });
+
+  it("allows one silent startup retry for each new preview revision", () => {
+    expect(shouldRetryPreviewStartup(1, null)).toBe(true);
+    expect(shouldRetryPreviewStartup(1, 1)).toBe(false);
+    expect(shouldRetryPreviewStartup(2, 1)).toBe(true);
+    expect(shouldRetryPreviewStartup(2, 2)).toBe(false);
   });
 
   it("fingerprints file maps by path and content", () => {

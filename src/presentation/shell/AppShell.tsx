@@ -136,6 +136,10 @@ export function AppShell() {
   const buildConversation = buildId ? database.conversations[buildId] : null;
   const resetProject = async (projectId: ConversationId) => {
     if (!window.confirm("Reset project ini? Semua file project ini, seluruh riwayat Chat, dan seluruh riwayat log akan dihapus. Project lain tidak akan berubah. Tindakan ini tidak bisa dibatalkan.")) return;
+    // Stop active agents before clearing persisted state so late tool writes or
+    // message appends cannot repopulate a project immediately after its reset.
+    await services?.agent.cancelAndWait(projectId);
+    if (chatId && chatId !== projectId) await services?.agent.cancelAndWait(chatId);
     const projectReset = await runtime.session.resetConversation(projectId);
     if (!projectReset.ok) {
       window.alert(`Reset project gagal: ${projectReset.error.message}`);

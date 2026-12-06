@@ -267,8 +267,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 !localPreview.getAttribute("srcdoc")?.includes("PONYX3 persisted edit")) {
               throw new Error("Manual CodeMirror edit was not saved into the live static HTML preview");
             }
-            const deviceGroup = Array.from(document.querySelectorAll('.ponyx3-workspace-panel .ob-segmented[role="group"]'))
-              .find((group) => group.querySelectorAll("button").length === 3);
+            const deviceGroup = document.querySelector(".ponyx3-workspace-panel .ob-workspace-toolbar-actions > .ob-segmented");
             if (!deviceGroup) throw new Error("Preview device-size controls are missing");
             const deviceButtons = Array.from(deviceGroup.querySelectorAll("button"));
             deviceButtons[2].click();

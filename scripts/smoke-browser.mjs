@@ -210,7 +210,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             await new Promise((resolve) => setTimeout(resolve, 50));
             const gatewayModel = settings.querySelectorAll(".ob-settings-content .ob-field select")[1];
             if (!(gatewayModel instanceof HTMLSelectElement) ||
-                gatewayModel.value !== "nvidia/nemotron-3.5-lightning-free") {
+                gatewayModel.value !== "alibaba/qwen4-35b-a3b") {
               throw new Error("Vercel AI Gateway selection did not match its configured NVIDIA model option");
             }
             setSelectValue.call(providerSelect, "openai");

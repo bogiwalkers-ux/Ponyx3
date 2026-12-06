@@ -70,7 +70,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                     value={settings.ai.apiType}
                     onChange={(event) => {
                       const nextProvider = event.target.value as ProviderType;
-                      const switchingToOpenRouter = nextProvider === "openai-compatible";
+                      const switchingToOpenRouter = nextProvider === "openai-compatible";\n                      const switchingToVercelGateway = nextProvider === "vercel-gateway";
                       setSettings({
                         ...settings,
                         ai: {
@@ -90,7 +90,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                       });
                     }}
                   >
-                    <option value="openai-compatible">OpenRouter (manual)</option>
+                    <option value="openai-compatible">OpenRouter (manual)</option>\n                    <option value="vercel-gateway">Vercel AI Gateway</option>
                     <option value="openai">OpenAI</option>
                     <option value="anthropic">Anthropic</option>
                     <option value="google">Google Gemini (default)</option>

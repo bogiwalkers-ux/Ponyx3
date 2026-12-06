@@ -193,7 +193,13 @@ export function WorkspacePanel({
     (path: string, content: string) => {
       void runtime.session.applyProjectOperations(conversation.conversation.id, [
         { type: "write-file", path, content },
-      ]);
+      ]).then((result) => {
+        if (!result.ok) {
+          window.alert(`Could not save ${path}. The editor still contains your changes, but they are not saved: ${result.error.message}`);
+        }
+      }).catch((error: unknown) => {
+        window.alert(`Could not save ${path}. The editor still contains your changes, but they are not saved: ${error instanceof Error ? error.message : String(error)}`);
+      });
     },
     [conversation.conversation.id, runtime.session],
   );
@@ -206,11 +212,16 @@ export function WorkspacePanel({
         ? { type: "write-file" as const, path, content: defaultFileContent(path) }
         : { type: "create-directory" as const, path };
       void runtime.session.applyProjectOperations(conversation.conversation.id, [operation]).then((result) => {
-        if (!result.ok) return;
+        if (!result.ok) {
+          window.alert(`Could not create ${path}: ${result.error.message}`);
+          return;
+        }
         if (type === "file") setActiveFile(path);
         if (type === "directory") {
           setExpandedFolders((current) => new Set(current).add(path));
         }
+      }).catch((error: unknown) => {
+        window.alert(`Could not create ${path}: ${error instanceof Error ? error.message : String(error)}`);
       });
     },
     [conversation.conversation.id, runtime.session],
@@ -220,7 +231,11 @@ export function WorkspacePanel({
       if (!window.confirm(t.workspace.deletePathConfirm)) return;
       void runtime.session.applyProjectOperations(conversation.conversation.id, [
         { type: "delete", path },
-      ]);
+      ]).then((result) => {
+        if (!result.ok) window.alert(`Could not delete ${path}: ${result.error.message}`);
+      }).catch((error: unknown) => {
+        window.alert(`Could not delete ${path}: ${error instanceof Error ? error.message : String(error)}`);
+      });
     },
     [conversation.conversation.id, runtime.session, t.workspace.deletePathConfirm],
   );

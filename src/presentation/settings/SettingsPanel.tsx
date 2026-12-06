@@ -19,6 +19,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
   const [tab, setTab] = useState<"model" | "research" | "appearance" | "memory">("model");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [memoryError, setMemoryError] = useState<string | null>(null);
   const t = dictionary(resolveLanguage(settings.system.language));
   const isOpenRouterPreset = OPENROUTER_FREE_MODELS.some((preset) => preset.id === settings.ai.model);
 
@@ -32,6 +33,16 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [onClose]);
+
+  async function deleteMemory(id: MemoryId) {
+    setMemoryError(null);
+    try {
+      const result = await runtime.session.applyMemoryOperations([{ type: "delete", id }]);
+      if (!result.ok) setMemoryError(result.error.message);
+    } catch {
+      setMemoryError("Memori gagal dihapus. Coba lagi.");
+    }
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -198,8 +209,9 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                 <label className="ob-toggle"><input type="checkbox" checked={settings.privacy.memoryEnabled} onChange={(event) => setSettings({ ...settings, privacy: { memoryEnabled: event.target.checked } })} />{t.settings.memoryEnabled}</label>
                 <p className="ob-help">{t.settings.memoryHelp}</p>
                 <div className="ob-memory-list">
+                  {memoryError ? <p className="ob-help" role="alert">{memoryError}</p> : null}
                   {database.memories.map((memory) => (
-                    <div key={memory.id}><span><small>{memory.category}</small>{memory.content}</span><button type="button" onClick={() => void runtime.session.applyMemoryOperations([{ type: "delete", id: memory.id as MemoryId }])}>{t.settings.delete}</button></div>
+                    <div key={memory.id}><span><small>{memory.category}</small>{memory.content}</span><button type="button" onClick={() => void deleteMemory(memory.id as MemoryId)}>{t.settings.delete}</button></div>
                   ))}
                 </div>
               </>

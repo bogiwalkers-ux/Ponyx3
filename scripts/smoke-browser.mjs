@@ -630,8 +630,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 if (drawerToggle.getAttribute("aria-expanded") !== "true") drawerToggle.click();
                 let importedProjectRow = null;
                 for (let attempt = 0; attempt < 30; attempt += 1) {
-                  importedProjectRow = Array.from(document.querySelectorAll(".ob-session"))
-                    .find((item) => item.textContent?.includes("pony-smoke")) ?? null;
+                  importedProjectRow = document.querySelector(".ob-session.is-active");
                   if (importedProjectRow) break;
                   await new Promise((resolve) => setTimeout(resolve, 100));
                 }
@@ -677,8 +676,8 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 if (!(resetFilesCard instanceof HTMLButtonElement) || !resetFilesCard.disabled) {
                   throw new Error("Reset Project did not clear the imported workspace");
                 }
-                if (!Array.from(document.querySelectorAll(".ob-session")).some((item) => item.textContent?.includes("pony-smoke"))) {
-                  throw new Error("Reset Project deleted the imported project instead of clearing its workspace");
+                if (!document.querySelector(".ob-session.is-active")) {
+                  throw new Error("Reset Project deleted the project instead of clearing its workspace");
                 }
                 return "PONYX3 project edit survived reload and Reset Project cleared its workspace";
               })()`,

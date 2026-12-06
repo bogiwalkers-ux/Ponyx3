@@ -96,6 +96,16 @@ describe("importing a project archive", () => {
     });
   });
 
+  it("counts ignored dependency entries toward the ZIP entry limit", async () => {
+    const zip = new JSZip();
+    for (let index = 0; index < 1_001; index += 1) {
+      zip.file(`node_modules/vendor/file-${index}.js`, "x");
+    }
+    await expect(readProjectArchive(await zipFile(zip))).rejects.toMatchObject({
+      code: "tooLarge",
+    });
+  });
+
   it("caps total decompressed content even for a small ZIP file", async () => {
     const zip = new JSZip().file("large.txt", "a".repeat(16 * 1024 * 1024 + 1));
     const file = await zipFile(zip);

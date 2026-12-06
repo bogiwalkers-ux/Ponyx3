@@ -945,8 +945,23 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                   throw new Error("Virtual Self source seed is missing core PONYX3 source or Cargo lockfile");
                 }
                 const seededPaths = Object.keys(sourceSeed.files);
-                if (seededPaths.some((path) => /(^|\/)\.env(?:\.|$)|(^|\/)(?:secret|secrets|credential|credentials)(?:[._-]|\/|$)|\.(?:pem|key|p12|pfx|keystore|jks|crt)$/i.test(path))) {
+                const unsafeSourcePath = (path) => {
+                  const normalized = path.toLowerCase();
+                  const segments = normalized.split("/");
+                  const credentialPrefixes = ["secret", "secrets", "credential", "credentials"];
+                  const credentialLike = segments.some((segment) =>
+                    segment === ".env" || segment.startsWith(".env.")
+                    || credentialPrefixes.some((prefix) =>
+                      segment === prefix || segment.startsWith(prefix + ".")
+                      || segment.startsWith(prefix + "-") || segment.startsWith(prefix + "_"),
+                    ),
+                  );
+                  const unsafeExtensions = [".pem", ".key", ".p12", ".pfx", ".keystore", ".jks", ".crt"];
+                  return credentialLike || unsafeExtensions.some((extension) => normalized.endsWith(extension));
+                };
+                if (seededPaths.some(unsafeSourcePath)) {
                   throw new Error("Virtual Self source snapshot exposed a credential-like path");
+                }
                 }
                 const restoreSeedCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
                   .find((button) => button.textContent?.includes("Restore Virtual Self Seed"));

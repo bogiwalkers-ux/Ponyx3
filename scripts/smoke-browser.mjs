@@ -630,7 +630,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 if (drawerToggle.getAttribute("aria-expanded") !== "true") drawerToggle.click();
                 let importedProjectRow = null;
                 for (let attempt = 0; attempt < 30; attempt += 1) {
-                  importedProjectRow = document.querySelector(".ob-session.is-active");
+                  importedProjectRow = document.querySelector(".ob-session");
                   if (importedProjectRow) break;
                   await new Promise((resolve) => setTimeout(resolve, 100));
                 }

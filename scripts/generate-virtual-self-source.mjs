@@ -1,5 +1,4 @@
-import { execFileSync } from "node:child_process";
-import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const root = process.cwd();
@@ -13,7 +12,8 @@ const TEXT_EXTENSIONS = new Set([
 ]);
 const ROOT_FILES = new Set([
   ".gitignore", "index.html", "netlify.toml", "package.json",
-  "tsconfig.json", "vite.config.ts", "vitest.config.ts", "README.md", "package-lock.json",
+  "package-lock.json", "tsconfig.json", "vite.config.ts",
+  "vitest.config.ts", "README.md",
 ]);
 const INCLUDED_DIRECTORIES = [
   ".github/workflows/",
@@ -23,11 +23,10 @@ const INCLUDED_DIRECTORIES = [
   "src/",
   "src-tauri/",
 ];
-
-function isIncluded(file) {
-  if (ROOT_FILES.has(file)) return true;
-  return INCLUDED_DIRECTORIES.some((directory) => file.startsWith(directory));
-}
+const EXCLUDED_DIRECTORIES = new Set([
+  ".git", "node_modules", "dist", "coverage", "target", "build",
+  "out", ".next", ".turbo", ".cache",
+]);
 
 function isSensitive(file) {
   const normalized = file.toLowerCase();
@@ -38,15 +37,46 @@ function isSensitive(file) {
     || /\.(?:pem|key|p12|pfx|keystore|jks|crt)$/i.test(normalized);
 }
 
-const tracked = execFileSync("git", ["ls-files", "-z"], {
-  cwd: root,
-  encoding: "utf8",
-}).split("\0").filter(Boolean);
+async function collectDirectory(relativeDirectory, collected) {
+  const absoluteDirectory = path.join(root, relativeDirectory);
+  let entries;
+  try {
+    entries = await readdir(absoluteDirectory, { withFileTypes: true });
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return;
+    throw error;
+  }
+
+  for (const entry of entries) {
+    if (entry.isSymbolicLink()) continue;
+    const relativePath = path.posix.join(relativeDirectory, entry.name);
+    if (entry.isDirectory()) {
+      if (!EXCLUDED_DIRECTORIES.has(entry.name.toLowerCase())) {
+        await collectDirectory(relativePath, collected);
+      }
+    } else if (entry.isFile()) {
+      collected.add(relativePath);
+    }
+  }
+}
+
+const candidates = new Set();
+for (const file of ROOT_FILES) {
+  try {
+    const info = await lstat(path.join(root, file));
+    if (info.isFile() && !info.isSymbolicLink()) candidates.add(file);
+  } catch (error) {
+    if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
+  }
+}
+for (const directory of INCLUDED_DIRECTORIES) {
+  await collectDirectory(directory.replace(/\/$/, ""), candidates);
+}
 
 const files = {};
 let totalBytes = 0;
-for (const file of tracked.sort()) {
-  if (!isIncluded(file) || isSensitive(file)) continue;
+for (const file of [...candidates].sort()) {
+  if (isSensitive(file)) continue;
   if (!TEXT_EXTENSIONS.has(path.extname(file).toLowerCase()) && !ROOT_FILES.has(file)) continue;
   const absolute = path.join(root, file);
   const info = await lstat(absolute);
@@ -64,7 +94,7 @@ for (const file of tracked.sort()) {
 }
 
 if (Object.keys(files).length === 0) {
-  throw new Error("Virtual Self source seed is empty. Run this command inside the Git repository.");
+  throw new Error("Virtual Self source seed is empty. Run this command inside the PONYX3 source directory.");
 }
 
 await mkdir(path.dirname(output), { recursive: true });

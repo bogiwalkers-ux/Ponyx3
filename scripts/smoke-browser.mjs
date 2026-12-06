@@ -291,6 +291,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             const newFileButton = document.querySelector('.ob-file-tree-header button[aria-label]');
             if (!(newFileButton instanceof HTMLButtonElement)) throw new Error("Files & Code Editor new-file action is missing");
             newFileButton.click();
+            await new Promise((resolve) => setTimeout(resolve, 120));
             const createInput = document.querySelector(".ob-file-tree-row.is-creating input");
             if (!(createInput instanceof HTMLInputElement)) throw new Error("New-file name input did not open");
             const setInputValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;

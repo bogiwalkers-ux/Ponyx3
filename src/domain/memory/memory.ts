@@ -82,12 +82,12 @@ export class MemoryBook {
   }
 
   apply(operations: readonly MemoryOperation[]): Result<readonly MemoryItem[], MemoryError> {
-    if (!this.enabled) {
-      return err({ code: "disabled", operationIndex: 0, message: "Long-term memory is disabled" });
-    }
     const draft = [...this.items];
     for (let index = 0; index < operations.length; index += 1) {
       const operation = operations[index];
+      if (!this.enabled && operation.type !== "delete") {
+        return err({ code: "disabled", operationIndex: index, message: "Long-term memory is disabled" });
+      }
       if (operation.type === "delete") {
         const itemIndex = draft.findIndex((item) => item.id === operation.id);
         if (itemIndex < 0) return this.failure("not-found", index, `Memory not found: ${operation.id}`);

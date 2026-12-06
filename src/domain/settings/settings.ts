@@ -193,7 +193,7 @@ function redactSecret(secret: string): string {
 }
 
 function trimTrailingSlash(value: string): string {
-  return value.replace(/\\/+$/, "");
+  return value.replace(/\/+$/, "");
 }
 
 function stringOrDefault(value: unknown, fallback: string): string {

@@ -149,6 +149,7 @@ export function AppShell() {
       window.alert(`Reset project gagal. Tidak ada data yang diubah: ${reset.error.message}`);
       return;
     }
+    services?.preview.clearConversation(projectId);
     setAppLogs([]);
     window.localStorage.removeItem("ponyx3.logs.v1");
     setSelectedElements((current) => ({ ...current, [projectId]: null }));

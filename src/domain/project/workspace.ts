@@ -15,6 +15,10 @@ import type {
 
 export type WorkspaceListener = (changeSet: FileChangeSet) => void;
 
+const MAX_WORKSPACE_FILE_BYTES = 24 * 1024 * 1024;
+const MAX_WORKSPACE_TOTAL_BYTES = 32 * 1024 * 1024;
+const MAX_WORKSPACE_FILES = 1_000;
+
 export class ProjectWorkspace {
   private files: Map<ProjectPath, string>;
   private directories: Set<ProjectPath>;
@@ -101,6 +105,9 @@ export class ProjectWorkspace {
       const result = this.applyOne(operations[index], index, files, directories, changes);
       if (!result.ok) return result;
     }
+
+    const capacityError = this.validateCapacity(files);
+    if (capacityError) return err(capacityError);
 
     if (changes.length === 0) {
       return ok({
@@ -331,6 +338,25 @@ export class ProjectWorkspace {
     this.addParentDirectories([destination], directories);
     changes.push({ type: "moved", path: source, destination, kind: "directory" });
     return ok(undefined);
+  }
+
+  private validateCapacity(files: Map<ProjectPath, string>): WorkspaceError | null {
+    if (files.size > MAX_WORKSPACE_FILES) {
+      return this.failure("too-many-files", 0, "", `A project can contain at most ${MAX_WORKSPACE_FILES} files`);
+    }
+    let totalBytes = 0;
+    const encoder = new TextEncoder();
+    for (const [path, content] of files) {
+      const bytes = encoder.encode(content).byteLength;
+      if (bytes > MAX_WORKSPACE_FILE_BYTES) {
+        return this.failure("file-too-large", 0, path, `File exceeds the 24 MiB limit: ${path}`);
+      }
+      totalBytes += bytes;
+      if (totalBytes > MAX_WORKSPACE_TOTAL_BYTES) {
+        return this.failure("project-too-large", 0, path, "Project exceeds the 32 MiB total file limit");
+      }
+    }
+    return null;
   }
 
   private findFileAncestor(path: ProjectPath, files: Map<ProjectPath, string>): ProjectPath | null {

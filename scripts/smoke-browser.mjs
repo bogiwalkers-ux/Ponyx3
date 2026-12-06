@@ -365,8 +365,15 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             toolsNav.click();
             await new Promise((resolve) => setTimeout(resolve, 100));
             const toolCards = Array.from(document.querySelectorAll(".ponyx3-tool-card"));
-            if (toolCards.length !== 7) {
-              throw new Error("Expected 7 functional Tools cards, found " + toolCards.length);
+            const expectedToolLabels = [
+              "Files & Code Editor", "Preview", "Console & Runtime", "Logs & Diagnostics",
+              "AI Repair", "Import ZIP", "Export Project", "Virtual Self", "Restore Virtual Self Seed",
+            ];
+            const missingToolLabels = expectedToolLabels.filter((label) =>
+              !toolCards.some((button) => button.textContent?.includes(label)),
+            );
+            if (toolCards.length !== expectedToolLabels.length || missingToolLabels.length > 0) {
+              throw new Error("Tools cards mismatch: " + JSON.stringify({ count: toolCards.length, missing: missingToolLabels }));
             }
             const importCard = toolCards.find((button) => button.textContent?.includes("Import ZIP"));
             const importInput = document.querySelector(".ponyx3-tools-file-input");

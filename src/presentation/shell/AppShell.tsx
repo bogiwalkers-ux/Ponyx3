@@ -17,7 +17,7 @@ const WorkspacePanel = lazy(() =>
 type MainTab = "build" | "chat" | "tools" | "preview" | "logs";
 
 export function AppShell() {
-  const { database, runtime, services } = useApplication();
+  const { database, runtime, services, preview } = useApplication();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia("(max-width: 900px)").matches);
   const [selectedElements, setSelectedElements] = useState<Readonly<Record<ConversationId, PreviewElementSelection | null>>>({});
@@ -149,7 +149,7 @@ export function AppShell() {
       window.alert(`Reset project gagal. Tidak ada data yang diubah: ${reset.error.message}`);
       return;
     }
-    services?.preview.clearConversation(projectId);
+    preview.clearConversation(projectId);
     setAppLogs([]);
     window.localStorage.removeItem("ponyx3.logs.v1");
     setSelectedElements((current) => ({ ...current, [projectId]: null }));
@@ -205,7 +205,7 @@ export function AppShell() {
         activeProjectId={buildId}
         onResetProject={(id) => void resetProject(id)}
         onConversationDeleted={(id) => {
-          services?.preview.clearConversation(id);
+          preview.clearConversation(id);
           setSelectedElements((current) => {
             const next = { ...current };
             delete next[id];
@@ -241,7 +241,7 @@ export function AppShell() {
             ) : <div className="ob-center"><h2>Belum ada project</h2><p>Mulai dari tab Build untuk membuat project pertamamu.</p></div>}
           </Suspense>
         </section>
-        <section className={`ponyx3-panel ponyx3-logs-panel ${tab === "logs" ? "is-visible" : "is-hidden"}`}><LogPanel conversation={buildConversation ?? null} preview={services?.preview} appLogs={appLogs} onClear={() => { setAppLogs([]); window.localStorage.removeItem("ponyx3.logs.v1"); }} /></section>
+        <section className={`ponyx3-panel ponyx3-logs-panel ${tab === "logs" ? "is-visible" : "is-hidden"}`}><LogPanel conversation={buildConversation ?? null} preview={preview} appLogs={appLogs} onClear={() => { setAppLogs([]); window.localStorage.removeItem("ponyx3.logs.v1"); }} /></section>
         <section className={`ponyx3-panel ponyx3-tools-panel ${tab === "tools" ? "is-visible" : "is-hidden"}`}>
           <ToolsQuickLinks
             hasProject={Boolean(buildConversation && hasWorkspace(buildConversation))}

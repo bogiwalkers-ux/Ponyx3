@@ -93,7 +93,7 @@ export function WorkspacePanel({
   readonly onElementSelected?: (selection: PreviewElementSelection) => void;
   readonly onElementPrompt?: (request: PreviewElementPromptRequest) => void;
 }) {
-  const { runtime, services } = useApplication();
+  const { runtime, services, preview: sessionPreview } = useApplication();
   const t = useT();
   const theme = useResolvedTheme();
   const [mode, setMode] = useState<"preview" | "code">(initialMode);
@@ -117,8 +117,7 @@ export function WorkspacePanel({
   const [previewState, setPreviewState] = useState<PreviewRevisionState | null>(null);
   const [unsupportedLocalProject, setUnsupportedLocalProject] = useState<string | null>(null);
   // Preview is a local project capability; keep its coordinator available even when AI services are not configured.
-  const fallbackPreview = useMemo(() => new PreviewCoordinator(), []);
-  const preview = services?.preview ?? fallbackPreview;
+  const preview = sessionPreview;
   const conversationId = conversation.conversation.id;
   const agent = services?.agent;
   const subscribeToAgentActivity = useCallback(

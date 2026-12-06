@@ -29,10 +29,11 @@ export class FetchHttpClient implements HttpClient {
   ) {}
 
   async json<T>(url: string, request: HttpRequest = {}): Promise<Result<T, HttpError>> {
-    return this.request(url, request, async (response, safeUrl) => {
+    return this.request(url, request, async (response, safeUrl, signal) => {
       try {
         return ok((await response.json()) as T);
-      } catch {
+      } catch (error) {
+        if (signal.aborted) throw error;
         return err({
           code: "invalid-json",
           url: safeUrl,
@@ -49,7 +50,7 @@ export class FetchHttpClient implements HttpClient {
   private async request<T>(
     url: string,
     request: HttpRequest,
-    readResponse: (response: Response, safeUrl: string) => Promise<Result<T, HttpError>>,
+    readResponse: (response: Response, safeUrl: string, signal: AbortSignal) => Promise<Result<T, HttpError>>,
   ): Promise<Result<T, HttpError>> {
     const safeUrl = redactSensitiveUrl(url);
     if (request.signal?.aborted) {
@@ -84,7 +85,7 @@ export class FetchHttpClient implements HttpClient {
           message: `HTTP ${response.status}${detail ? `: ${detail}` : ""}`,
         });
       }
-      return await readResponse(response, safeUrl);
+      return await readResponse(response, safeUrl, controller.signal);
     } catch (error) {
       if (timedOut) return err({ code: "timeout", url: safeUrl, message: "The request timed out" });
       if (request.signal?.aborted) {

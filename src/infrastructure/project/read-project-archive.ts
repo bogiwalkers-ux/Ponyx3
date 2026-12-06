@@ -146,7 +146,12 @@ function mimeType(path: string): string {
 
 function collectEntries(archive: JSZip): ArchiveEntry[] {
   const entries: ArchiveEntry[] = []; const seenPaths = new Set<string>();
+  let totalEntries = 0;
   for (const file of Object.values(archive.files)) {
+    totalEntries += 1;
+    // Count ignored folders and files too. Otherwise an archive can bypass
+    // the entry cap by placing thousands of entries under node_modules/.git.
+    if (totalEntries > MAX_PROJECT_ENTRIES) throw new ProjectArchiveImportError("tooLarge");
     const original = file.unsafeOriginalName ?? file.name;
     const path = parseProjectPath(original);
     if (!path.ok) {

@@ -6,6 +6,18 @@ import { ImageResearchAdapter } from "./image-research";
 import { PackageResearchAdapter } from "./package-research";
 
 describe("image and npm research adapters", () => {
+  it("does not call image providers when asset search is disabled", async () => {
+    const fetcher = vi.fn();
+    const adapter = new ImageResearchAdapter(new FetchHttpClient(fetcher));
+    const result = await adapter.search(
+      DEFAULT_SETTINGS.assetSearch,
+      { query: "mountain" },
+      new AbortController().signal,
+    );
+    expect(result).toMatchObject({ ok: false, error: { code: "disabled" } });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("maps Unsplash images and keeps credentials out of result data", async () => {
     const fetcher = vi.fn(async () =>
       new Response(

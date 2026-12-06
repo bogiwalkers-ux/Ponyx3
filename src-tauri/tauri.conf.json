@@ -1,18 +1,18 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "open-vibe-coding",
+  "productName": "PONYX3",
   "version": "1.3.0",
   "identifier": "app.web.vibecoding",
   "build": {
-    "beforeDevCommand": "pnpm dev",
-    "devUrl": "http://localhost:5174",
-    "beforeBuildCommand": "pnpm build",
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:8080",
+    "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
   "app": {
     "windows": [
       {
-        "title": "open-vibe-coding",
+        "title": "PONYX3",
         "width": 1024,
         "height": 768
       }

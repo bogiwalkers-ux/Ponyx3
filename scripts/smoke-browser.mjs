@@ -900,7 +900,57 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 if (!(otherProjectEditor instanceof HTMLElement) || !Array.from(otherProjectEditor.querySelectorAll(".ob-file-tree-main")).some((entry) => entry.getAttribute("title") === "src/main.tsx")) {
                   throw new Error("Reset Project removed the unrelated React project's imported source files");
                 }
-                return "PONYX3 project edit survived reload; Reset cleared only the selected workspace and preserved another project's source files";
+
+                // Virtual Self must create a separate project seeded from the running app's source.
+                const virtualSelfCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
+                  .find((button) => button.textContent?.trim().startsWith("Virtual Self"));
+                if (!(virtualSelfCard instanceof HTMLButtonElement) || virtualSelfCard.disabled) {
+                  throw new Error("Virtual Self action is missing or disabled in Tools");
+                }
+                virtualSelfCard.click();
+                let virtualSelfRow = null;
+                for (let attempt = 0; attempt < 60; attempt += 1) {
+                  virtualSelfRow = Array.from(document.querySelectorAll(".ob-session"))
+                    .find((row) => row.classList.contains("is-active") && row.textContent?.includes("PONYX3 Virtual Self")) ?? null;
+                  if (virtualSelfRow) break;
+                  await new Promise((resolve) => setTimeout(resolve, 200));
+                }
+                if (!virtualSelfRow) throw new Error("Virtual Self did not create or activate its isolated project");
+                buildNav?.click();
+                await new Promise((resolve) => setTimeout(resolve, 150));
+                toolsNav.click();
+                const virtualSelfFilesCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
+                  .find((button) => button.textContent?.includes("Files & Code Editor"));
+                if (!(virtualSelfFilesCard instanceof HTMLButtonElement) || virtualSelfFilesCard.disabled) {
+                  throw new Error("Virtual Self source workspace is not available to the file editor");
+                }
+                virtualSelfFilesCard.click();
+                const virtualSelfEditor = await waitFor(".ponyx3-tools-editor .ob-file-tree");
+                const sourceTreePaths = Array.from(virtualSelfEditor.querySelectorAll(".ob-file-tree-main"))
+                  .map((entry) => entry.getAttribute("title"));
+                if (!sourceTreePaths.includes("src/presentation/shell/AppShell.tsx")
+                  || !sourceTreePaths.includes("package-lock.json")
+                  || !sourceTreePaths.includes("src-tauri/Cargo.lock")) {
+                  throw new Error("Virtual Self source snapshot is missing core PONYX3 source or lock files");
+                }
+                if (sourceTreePaths.some((path) => path && /(^|\\/)\\.env(?:\\.|$)|(^|\\/)(?:secret|secrets|credential|credentials)(?:[._-]|\\/|$)|\\.(?:pem|key|p12|pfx|keystore|jks|crt)$/i.test(path))) {
+                  throw new Error("Virtual Self source snapshot exposed a credential-like path");
+                }
+                const restoreSeedCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
+                  .find((button) => button.textContent?.includes("Restore Virtual Self Seed"));
+                if (!(restoreSeedCard instanceof HTMLButtonElement) || restoreSeedCard.disabled) {
+                  throw new Error("Virtual Self source restore action is missing or disabled");
+                }
+                let restoreConfirmCalled = false;
+                let restoreAlertMessage = "";
+                window.confirm = () => { restoreConfirmCalled = true; return true; };
+                window.alert = (message) => { restoreAlertMessage = String(message); };
+                restoreSeedCard.click();
+                await new Promise((resolve) => setTimeout(resolve, 400));
+                if (!restoreConfirmCalled || restoreAlertMessage) {
+                  throw new Error("Virtual Self restore did not confirm cleanly: " + restoreAlertMessage);
+                }
+                return "PONYX3 project reset isolation passed; Virtual Self created an independent source workspace, exposed core source files, and restored its original seed";
               })()`,
               returnByValue: true,
               awaitPromise: true,

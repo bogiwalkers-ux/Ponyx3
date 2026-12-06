@@ -70,22 +70,27 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                     value={settings.ai.apiType}
                     onChange={(event) => {
                       const nextProvider = event.target.value as ProviderType;
-                      const switchingToOpenRouter = nextProvider === "openai-compatible";\n                      const switchingToVercelGateway = nextProvider === "vercel-gateway";
+                      const switchingToOpenRouter = nextProvider === "openai-compatible";
+                      const switchingToVercelGateway = nextProvider === "vercel-gateway";
                       setSettings({
                         ...settings,
                         ai: {
                           ...settings.ai,
                           apiType: nextProvider,
-                          apiBaseUrl: switchingToOpenRouter
-                            ? "https://openrouter.ai/api/v1"
-                            : nextProvider === "google"
-                              ? "https://generativelanguage.googleapis.com/v1beta"
-                              : settings.ai.apiBaseUrl,
-                          model: switchingToOpenRouter
-                            ? ""
-                            : nextProvider === "google"
-                              ? "gemini-3.5-flash-lite"
-                              : settings.ai.model,
+                          apiBaseUrl: switchingToVercelGateway
+                            ? "https://ai-gateway.vercel.sh/v1"
+                            : switchingToOpenRouter
+                              ? "https://openrouter.ai/api/v1"
+                              : nextProvider === "google"
+                                ? "https://generativelanguage.googleapis.com/v1beta"
+                                : settings.ai.apiBaseUrl,
+                          model: switchingToVercelGateway
+                            ? "alibaba/qwen4-35b-a3b"
+                            : switchingToOpenRouter
+                              ? ""
+                              : nextProvider === "google"
+                                ? "gemini-3.5-flash-lite"
+                                : settings.ai.model,
                         },
                       });
                     }}
@@ -108,9 +113,20 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                     : "API key belum diisi. Masukkan di sini, bukan di Replit atau GitHub."}
                 </p>
                 <Field label={t.settings.model}>
-                  <input value={settings.ai.model} onChange={(event) => setSettings({ ...settings, ai: { ...settings.ai, model: event.target.value } })} placeholder={settings.ai.apiType === "google" ? "gemini-3.5-flash-lite" : "Masukkan ID model OpenRouter"} />
+                  {settings.ai.apiType === "vercel-gateway" ? (
+                    <select value={settings.ai.model} onChange={(event) => setSettings({ ...settings, ai: { ...settings.ai, model: event.target.value } })}>
+                      <option value="alibaba/qwen4-35b-a3b">Alibaba Qwen4 35B A3B</option>
+                      <option value="nvidia/nemotron-3.5-lightning-free">NVIDIA Nemotron 3.5 Lightning (Free)</option>
+                    </select>
+                  ) : (
+                    <input value={settings.ai.model} onChange={(event) => setSettings({ ...settings, ai: { ...settings.ai, model: event.target.value } })} placeholder={settings.ai.apiType === "google" ? "gemini-3.5-flash-lite" : "Masukkan ID model"} />
+                  )}
                 </Field>
-                <p className="ob-help">Gemini 3.5 Flash-Lite digunakan sebagai default. OpenRouter hanya aktif setelah dipilih manual di sini; setelah itu masukkan API key dan ID model OpenRouter yang ingin digunakan. API key disimpan di penyimpanan browser PONYX3, bukan di environment variable hosting (Netlify/bolt.new).</p>
+                {settings.ai.apiType === "vercel-gateway" ? (
+                  <p className="ob-help">Gunakan API key Vercel AI Gateway. Model Qwen4 menggunakan ID alibaba/qwen4-35b-a3b; Nemotron menggunakan endpoint gratis nvidia/nemotron-3.5-lightning-free. Key disimpan di browser PONYX3 dan dikirim langsung ke Gateway; untuk penggunaan publik/produksi, pindahkan key ke backend server agar tidak terekspos di browser.</p>
+                ) : (
+                  <p className="ob-help">Gemini 3.5 Flash-Lite digunakan sebagai default. OpenRouter hanya aktif setelah dipilih manual di sini; setelah itu masukkan API key dan ID model yang ingin digunakan. API key disimpan di penyimpanan browser PONYX3, bukan di environment variable hosting (Netlify/bolt.new).</p>
+                )}
               </>
             ) : null}
             {tab === "research" ? (

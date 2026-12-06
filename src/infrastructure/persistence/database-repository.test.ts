@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AppDatabaseRepository } from "./database-repository";
 import { CURRENT_DATABASE_VERSION, DATABASE_STORAGE_KEY, type AppDatabase } from "./schema";
-import { InMemoryKeyValueStorage } from "./storage";
+import { InMemoryKeyValueStorage, type KeyValueStorage } from "./storage";
 import { DEFAULT_SETTINGS } from "@/domain/settings";
 
 const database: AppDatabase = {
@@ -24,6 +24,29 @@ describe("AppDatabaseRepository", () => {
 
     await repository.clear();
     expect(storage.snapshot()).toEqual({ unrelated: "keep" });
+  });
+
+  it("does not report success when a different valid database replaces the requested write", async () => {
+    const competingDatabase = { ...database, migratedAt: 2 };
+    const storage: KeyValueStorage = {
+      async get(key) {
+        return key === DATABASE_STORAGE_KEY ? JSON.stringify(competingDatabase) : null;
+      },
+      async set() {
+        // Simulate another tab winning the shared IndexedDB write.
+      },
+      async remove() {},
+    };
+
+    const result = await new AppDatabaseRepository(storage).save(database);
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "invalid-data",
+        message: "Database write verification failed",
+      },
+    });
   });
 
   it("rejects an unsupported persisted schema", async () => {

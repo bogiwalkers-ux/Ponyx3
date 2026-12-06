@@ -10,7 +10,7 @@ Virtual Self is an isolated copy of the tracked PONYX3 source tree inside a norm
 4. Use Build/AI Repair or Files & Code Editor to inspect and modify the copy.
 5. Use **Export Project** to download the current source copy as a ZIP.
 
-The seed includes allowlisted text source, config, documentation, workflow and lock files. It excludes environment files, credential-like paths, key/certificate files, symlinks, binary files, and oversized inputs. The seed is bounded to 1,000 files, 2 MiB per file, and 24 MiB total.
+The seed includes allowlisted text source, config, documentation, workflow and lock files. It excludes environment files, credential-like paths, key/certificate files, symlinks, binary files, generated/build directories, and oversized inputs. The seed is bounded to 1,000 files, 2 MiB per file, and 24 MiB total. Generation walks the allowlisted source directories and does not require Git metadata, so the exported ZIP can be rebuilt after extraction.
 
 ## Restore
 
@@ -18,6 +18,6 @@ The seed includes allowlisted text source, config, documentation, workflow and l
 
 ## Promotion and testing boundary
 
-Virtual Self does not write into the running PONYX3 application, the user's repository, GitHub, or a deployment target. Its ZIP is a reviewable source artifact. To promote changes, inspect the exported diff in a repository checkout and run the repository's validation commands (`npm ci`, `npm run lint`, `npm test`, `npm run build`, and `npm run smoke:dist`) before committing. Desktop/native packaging and deployment remain separate release steps.
+Virtual Self does not write into the running PONYX3 application, the user's repository, GitHub, or a deployment target. Its ZIP is a reviewable source artifact. To test an exported ZIP, extract it and run the repository's validation commands (`npm ci`, `npm run lint`, `npm test`, `npm run build`, and `npm run smoke:dist`) before committing. Desktop/native packaging and deployment remain separate release steps.
 
 This isolation is intentional: a broken source edit must not be able to overwrite the working PONYX3 application automatically.

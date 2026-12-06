@@ -448,8 +448,12 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!(clearLogsButton instanceof HTMLButtonElement)) throw new Error("Logs clear action is missing");
             clearLogsButton.click();
             await new Promise((resolve) => setTimeout(resolve, 150));
-            if (document.querySelectorAll(".ponyx3-log-row").length !== 0) {
+            const remainingLogRows = Array.from(document.querySelectorAll(".ponyx3-log-row"));
+            if (remainingLogRows.some((row) => row.textContent?.includes("ZIP Import"))) {
               throw new Error("Logs clear action did not remove application log entries");
+            }
+            if (!remainingLogRows.some((row) => row.textContent?.includes("PONYX3 preview console smoke"))) {
+              throw new Error("Logs clear action incorrectly removed preview diagnostics instead of only application logs");
             }
 
             const buildNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))

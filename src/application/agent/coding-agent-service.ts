@@ -305,7 +305,7 @@ export function buildCodingAgentPrompt(
       : "The project is currently empty.",
     memorySection,
     conversationSummary
-      ? `<conversation_summary>\n${conversationSummary}\n</conversation_summary>`
+      ? `<conversation_summary>\n${escapePromptData(conversationSummary)}\n</conversation_summary>`
       : "",
   ]
     .filter(Boolean)
@@ -332,6 +332,10 @@ function runInstructionForUserContent(content: readonly UserContent[], interrupt
     ].join("\n") : "",
     visibleText ? `Latest visible user request:\n${visibleText}` : "",
   ].filter(Boolean).join("\n");
+}
+
+function escapePromptData(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function defaultLanguageInstruction(): string {

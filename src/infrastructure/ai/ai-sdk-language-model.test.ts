@@ -57,6 +57,7 @@ describe("Gemini provider integration", () => {
         content: [{ type: "text", text: "Reply with a short integration test confirmation." }],
       }],
       tools: [],
+      systemPrompt: "Keep credentials private.",
       signal: new AbortController().signal,
     };
 
@@ -76,10 +77,12 @@ describe("Gemini provider integration", () => {
     expect(new Headers(init.headers).get("x-goog-api-key")).toBe("test-gemini-key");
     const body = JSON.parse(String(init.body)) as {
       contents: Array<{ role: string; parts: Array<{ text: string }> }>;
+      systemInstruction?: { parts: Array<{ text: string }> };
     };
     expect(body.contents).toEqual([{
       role: "user",
       parts: [{ text: "Reply with a short integration test confirmation." }],
     }]);
+    expect(body.systemInstruction).toEqual({ parts: [{ text: "Keep credentials private." }] });
   });
 });

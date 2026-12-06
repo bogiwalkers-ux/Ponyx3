@@ -248,6 +248,13 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               throw new Error("Files & Code Editor card disappeared after preview navigation");
             }
             filesCardAfterPreview.click();
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            const reopenFilesCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
+              .find((button) => button.textContent?.includes("Files & Code Editor"));
+            if (!(reopenFilesCard instanceof HTMLButtonElement)) {
+              throw new Error("Files & Code Editor card disappeared while closing the editor");
+            }
+            reopenFilesCard.click();
             await new Promise((resolve) => setTimeout(resolve, 1200));
             const reopenedEditor = document.querySelector(".cm-content");
             if (!(reopenedEditor instanceof HTMLElement) || !reopenedEditor.textContent?.includes("PONYX3 persisted edit")) {

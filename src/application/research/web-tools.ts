@@ -8,6 +8,7 @@ export function createWebResearchTools(
   settings: () => AppSettings,
 ): readonly AgentTool[] {
   const current = settings().webSearch;
+  if (current.engine === "disabled") return [];
   const tools: AgentTool[] = [webReaderTool(research, settings)];
   if (current.engine === "tavily" || current.engine === "firecrawl") {
     tools.unshift(webSearchTool(research, settings));

@@ -311,6 +311,26 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             const returnToBuildNav = navButtons.find((button) => button.textContent?.trim() === "Build");
             returnToBuildNav?.click();
             await new Promise((resolve) => setTimeout(resolve, 100));
+            const buildChat = document.querySelector(".ponyx3-panel.is-visible .ob-chat.is-build-mode");
+            const buildAttach = buildChat?.querySelector(".ponyx3-build-attach");
+            const buildZipInput = buildAttach?.querySelector('input[type="file"][accept=".zip,application/zip"]');
+            const buildTextarea = buildChat?.querySelector(".ob-composer textarea");
+            const buildToolbar = buildChat?.querySelector(".ob-composer-toolbar");
+            if (!(buildAttach instanceof HTMLLabelElement) || !(buildZipInput instanceof HTMLInputElement) || !(buildTextarea instanceof HTMLTextAreaElement)) {
+              throw new Error("Build composer is missing its ZIP import control or prompt input");
+            }
+            if (!(buildAttach.compareDocumentPosition(buildTextarea) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+              throw new Error("Build ZIP import button must appear to the left of the prompt input");
+            }
+            if (!buildToolbar || getComputedStyle(buildToolbar).display !== "none") {
+              throw new Error("Build composer must keep only the ZIP import and prompt controls");
+            }
+            let buildImportWasTriggered = false;
+            buildZipInput.click = () => { buildImportWasTriggered = true; };
+            buildAttach.click();
+            if (!buildImportWasTriggered) {
+              throw new Error("Build ZIP import button is not connected to its file input");
+            }
             const toolsNav = navButtons.find((button) => button.textContent?.trim() === "Tools");
             if (!(toolsNav instanceof HTMLButtonElement)) {
               throw new Error("Tools navigation button is missing");

@@ -31,12 +31,11 @@ function isIncluded(file) {
 
 function isSensitive(file) {
   const normalized = file.toLowerCase();
-  return (
-    normalized === "public/virtual-self-source.json" ||
-    /(^|\/)\.env(?:\.|$)/.test(normalized) ||
-    /(^|\/)(?:secrets?|credentials?)(?:\/|$)/.test(normalized) ||
-    /\.(?:pem|key|p12|pfx|keystore|jks|crt)$/i.test(normalized)
-  );
+  const segments = normalized.split("/");
+  return normalized === "public/virtual-self-source.json"
+    || /(^|\/)\.env(?:\.|$)/.test(normalized)
+    || segments.some((segment) => /^(?:secret|secrets|credential|credentials)(?:[._-]|$)/.test(segment))
+    || /\.(?:pem|key|p12|pfx|keystore|jks|crt)$/i.test(normalized);
 }
 
 const tracked = execFileSync("git", ["ls-files", "-z"], {

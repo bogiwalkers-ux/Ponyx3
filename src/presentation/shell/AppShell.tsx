@@ -204,6 +204,14 @@ export function AppShell() {
         hiddenConversationId={chatId}
         activeProjectId={buildId}
         onResetProject={(id) => void resetProject(id)}
+        onConversationDeleted={(id) => {
+          services?.preview.clearConversation(id);
+          setSelectedElements((current) => {
+            const next = { ...current };
+            delete next[id];
+            return next;
+          });
+        }}
         onConversationSelected={(id) => {
           if (id === chatId) setTab("chat");
           else { setBuildId(id); window.localStorage.setItem("ponyx3.buildConversationId", id); setTab("build"); }

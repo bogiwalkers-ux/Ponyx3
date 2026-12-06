@@ -37,11 +37,8 @@ export class AiSdkLanguageModelAdapter implements LanguageModelPort {
     const tools = { ...localTools, ...(this.options.providerTools ?? {}) };
     const result = streamText({
       model: this.options.model,
-      messages: mapDomainMessages(
-        request.messages,
-        this.options.providerType,
-        request.systemPrompt ?? this.options.systemPrompt,
-      ),
+      system: request.systemPrompt ?? this.options.systemPrompt,
+      messages: mapDomainMessages(request.messages, this.options.providerType),
       tools,
       abortSignal: request.signal,
       maxRetries: 0,

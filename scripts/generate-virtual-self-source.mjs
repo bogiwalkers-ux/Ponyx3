@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const root = process.cwd();
@@ -9,7 +9,7 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 24 * 1024 * 1024;
 const TEXT_EXTENSIONS = new Set([
   ".cjs", ".css", ".html", ".js", ".json", ".md", ".mjs", ".rs",
-  ".toml", ".ts", ".tsx", ".txt", ".vue", ".yaml", ".yml",
+  ".svg", ".toml", ".ts", ".tsx", ".txt", ".vue", ".yaml", ".yml",
 ]);
 const ROOT_FILES = new Set([
   ".gitignore", "index.html", "netlify.toml", "package.json",
@@ -50,8 +50,8 @@ for (const file of tracked.sort()) {
   if (!isIncluded(file) || isSensitive(file)) continue;
   if (!TEXT_EXTENSIONS.has(path.extname(file).toLowerCase()) && !ROOT_FILES.has(file)) continue;
   const absolute = path.join(root, file);
-  const info = await stat(absolute);
-  if (!info.isFile() || info.size > MAX_FILE_BYTES) continue;
+  const info = await lstat(absolute);
+  if (info.isSymbolicLink() || !info.isFile() || info.size > MAX_FILE_BYTES) continue;
   const content = await readFile(absolute, "utf8");
   if (content.includes("\0")) continue;
   const bytes = Buffer.byteLength(content, "utf8");

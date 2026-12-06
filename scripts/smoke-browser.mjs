@@ -346,7 +346,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 // workspace while keeping the project entry available in the drawer.
                 const drawerToggle = document.querySelector('.ponyx3-top-left button[aria-label="Toggle projects"]');
                 if (!(drawerToggle instanceof HTMLButtonElement)) throw new Error("Project drawer toggle is missing");
-                drawerToggle.click();
+                if (drawerToggle.getAttribute("aria-expanded") !== "true") drawerToggle.click();
                 let projectMenu = null;
                 for (let attempt = 0; attempt < 30; attempt += 1) {
                   projectMenu = document.querySelector(".ob-session-menu summary");

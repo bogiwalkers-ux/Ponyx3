@@ -11,4 +11,14 @@ describe("provider URL resolution", () => {
   ] as const)("resolves %s for %s", (input, type, expected) => {
     expect(resolveProviderBaseUrl(input, type)).toBe(expected);
   });
+
+  it("routes Vercel Gateway through the current app origin when provided", () => {
+    expect(
+      resolveProviderBaseUrl(
+        "https://ai-gateway.vercel.sh/v1",
+        "vercel-gateway",
+        "http://localhost:8080/",
+      ),
+    ).toBe("http://localhost:8080/api/vercel-gateway/v1");
+  });
 });

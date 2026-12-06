@@ -63,8 +63,12 @@ function isPayload(value: unknown): value is VirtualSelfSourcePayload {
 
 function isSensitivePath(path: string): boolean {
   const normalized = path.toLowerCase();
+  const segments = normalized.split("/");
+  const filename = segments.at(-1) ?? "";
+  const credentialName = /^(?:secret|secrets|credential|credentials)(?:[._-]|$)/.test(filename);
   return normalized === "public/virtual-self-source.json"
-    || /(^|\/)\.env(?:\.|$)/.test(normalized)
-    || /(^|\/)(?:secrets?|credentials?)(?:\/|$)/.test(normalized)
-    || /\.(?:pem|key|p12|pfx|keystore|jks|crt)$/i.test(normalized);
+    || /(^|\\/)\\.env(?:\\.|$)/.test(normalized)
+    || segments.some((segment) => ["secret", "secrets", "credential", "credentials"].includes(segment))
+    || credentialName
+    || /\\.(?:pem|key|p12|pfx|keystore|jks|crt)$/i.test(normalized);
 }

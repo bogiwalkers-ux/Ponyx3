@@ -25,6 +25,21 @@ jobs:
           node-version: "22.16.0"
           cache: npm
 
+      - name: Validate release workflow prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          release=".github/workflows/release.yml"
+          grep -Fq 'node-version: "22.16.0"' "$release"
+          grep -Fq 'npm ci --no-audit --no-fund' "$release"
+          grep -Fq 'releaseName: "PONYX3 ' "$release"
+          for dependency in build-essential curl wget file libssl-dev libxdo-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf; do
+            grep -Fq "$dependency" "$release" || {
+              echo "Missing Linux release dependency: $dependency" >&2
+              exit 1
+            }
+          done
+
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
 

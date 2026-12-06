@@ -98,6 +98,11 @@ export function normalizeSettings(settings: AppSettings | SettingsInput): AppSet
     !ai.apiKey.trim() && !ai.apiBaseUrl.trim() && !ai.model.trim()
     ? DEFAULT_SETTINGS.ai
     : ai;
+  // Replace the two retired, slow free presets in existing browser settings.
+  const migratedAi = effectiveAi.apiType === "openai-compatible" &&
+    ["particle-ai/particle-1:free", "recursive/flint-v1.1:free"].includes(effectiveAi.model)
+    ? { ...effectiveAi, model: OPENROUTER_FREE_MODELS[0].id }
+    : effectiveAi;
   const webSearch = { ...DEFAULT_SETTINGS.webSearch, ...settings.webSearch };
   const assetSearch = { ...DEFAULT_SETTINGS.assetSearch, ...settings.assetSearch };
   const system = { ...DEFAULT_SETTINGS.system, ...settings.system };
@@ -105,10 +110,10 @@ export function normalizeSettings(settings: AppSettings | SettingsInput): AppSet
 
   return {
     ai: {
-      apiType: enumOr(effectiveAi.apiType, ["openai-compatible", "openai", "anthropic", "google", "vercel-gateway"], DEFAULT_SETTINGS.ai.apiType),
-      apiKey: stringOrDefault(effectiveAi.apiKey, DEFAULT_SETTINGS.ai.apiKey).trim(),
-      apiBaseUrl: trimTrailingSlash(stringOrDefault(effectiveAi.apiBaseUrl, DEFAULT_SETTINGS.ai.apiBaseUrl).trim()),
-      model: stringOrDefault(effectiveAi.model, DEFAULT_SETTINGS.ai.model).trim(),
+      apiType: enumOr(migratedAi.apiType, ["openai-compatible", "openai", "anthropic", "google", "vercel-gateway"], DEFAULT_SETTINGS.ai.apiType),
+      apiKey: stringOrDefault(migratedAi.apiKey, DEFAULT_SETTINGS.ai.apiKey).trim(),
+      apiBaseUrl: trimTrailingSlash(stringOrDefault(migratedAi.apiBaseUrl, DEFAULT_SETTINGS.ai.apiBaseUrl).trim()),
+      model: stringOrDefault(migratedAi.model, DEFAULT_SETTINGS.ai.model).trim(),
     },
     webSearch: {
       engine: enumOr(webSearch.engine, ["tavily", "firecrawl", "builtin", "disabled"], DEFAULT_SETTINGS.webSearch.engine),

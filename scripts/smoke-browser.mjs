@@ -288,20 +288,22 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               throw new Error("Manual CodeMirror edit was not retained after closing and reopening the editor");
             }
             // Exercise file creation and deletion through the Tools editor UI.
-            const newFileButton = document.querySelector('.ob-file-tree-header button[aria-label]');
+            const toolsEditor = document.querySelector(".ponyx3-tools-editor");
+            if (!(toolsEditor instanceof HTMLElement)) throw new Error("Tools editor surface is missing");
+            const newFileButton = toolsEditor.querySelector('.ob-file-tree-header button[aria-label]');
             if (!(newFileButton instanceof HTMLButtonElement)) throw new Error("Files & Code Editor new-file action is missing");
             newFileButton.click();
-            await new Promise((resolve) => setTimeout(resolve, 120));
-            const createInput = document.querySelector(".ob-file-tree-row.is-creating input");
+            await new Promise((resolve) => setTimeout(resolve, 180));
+            const createInput = toolsEditor.querySelector(".ob-file-tree-row.is-creating input");
             if (!(createInput instanceof HTMLInputElement)) throw new Error("New-file name input did not open");
             const setInputValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
             setInputValue?.call(createInput, "pony-tools-created.txt");
             createInput.dispatchEvent(new Event("input", { bubbles: true }));
-            const confirmCreate = document.querySelector(".ob-file-tree-row.is-creating .ob-file-tree-row-actions button:first-child");
+            const confirmCreate = toolsEditor.querySelector(".ob-file-tree-row.is-creating .ob-file-tree-row-actions button:first-child");
             if (!(confirmCreate instanceof HTMLButtonElement)) throw new Error("New-file confirmation action is missing");
             confirmCreate.click();
             await new Promise((resolve) => setTimeout(resolve, 500));
-            let createdFileRow = Array.from(document.querySelectorAll(".ob-file-tree-row"))
+            let createdFileRow = Array.from(toolsEditor.querySelectorAll(".ob-file-tree-row"))
               .find((row) => row.textContent?.includes("pony-tools-created.txt"));
             if (!createdFileRow) throw new Error("Tools editor failed to create a project file");
             window.confirm = () => true;
@@ -309,7 +311,7 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!(deleteCreatedFile instanceof HTMLButtonElement)) throw new Error("Created file delete action is missing");
             deleteCreatedFile.click();
             await new Promise((resolve) => setTimeout(resolve, 350));
-            if (Array.from(document.querySelectorAll(".ob-file-tree-row")).some((row) => row.textContent?.includes("pony-tools-created.txt"))) {
+            if (Array.from(toolsEditor.querySelectorAll(".ob-file-tree-row")).some((row) => row.textContent?.includes("pony-tools-created.txt"))) {
               throw new Error("Tools editor failed to delete the created project file");
             }
 

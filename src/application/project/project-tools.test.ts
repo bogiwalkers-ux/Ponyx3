@@ -70,6 +70,31 @@ describe("project agent tools", () => {
     });
   });
 
+  it("bounds search output and rejects empty or oversized patterns", async () => {
+    const workspace = new ProjectWorkspace();
+    const registry = new ToolRegistry(createProjectTools(workspace));
+    const signal = new AbortController().signal;
+    await registry.execute(
+      "write_file",
+      { path: "src/large.txt", content: Array.from({ length: 205 }, (_, index) => `line ${index}`).join("\n") },
+      { signal },
+    );
+
+    const result = await registry.execute("search_in_files", { pattern: "." }, { signal });
+    expect(result).toMatchObject({ ok: true, value: { matches: expect.any(Array), truncated: true } });
+    if (!result.ok || !isSearchResult(result.value)) throw new Error("invalid search result");
+    expect(result.value.matches).toHaveLength(200);
+
+    await expect(registry.execute("search_in_files", { pattern: "  " }, { signal })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "invalid-input", message: "pattern must not be empty" },
+    });
+    await expect(registry.execute("search_in_files", { pattern: "x".repeat(257) }, { signal })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "invalid-input", message: "pattern must be at most 256 characters" },
+    });
+  });
+
   it("searches files and validates dependency JSON", async () => {
     const workspace = new ProjectWorkspace();
     const registry = new ToolRegistry(createProjectTools(workspace));
@@ -110,7 +135,7 @@ describe("project agent tools", () => {
 
 function isSearchResult(
   value: unknown,
-): value is { matches: { path: string; line: number }[] } {
+): value is { matches: { path: string; line: number }[]; truncated?: boolean } {
   return (
     typeof value === "object" &&
     value !== null &&

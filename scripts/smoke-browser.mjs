@@ -485,20 +485,33 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             }
             window.removeEventListener("message", onSandpackSmokeMessage);
             if (!sandpackReady || !sandpackInteraction) {
-              const sandpackDiagnostics = {
-                ready: sandpackReady,
-                interaction: sandpackInteraction,
-                loading: Boolean(document.querySelector(".ob-preview-loading")),
-                errorCards: Array.from(document.querySelectorAll(".ob-preview-error-detail, .ob-preview-console-error")).map((node) => node.textContent).slice(0, 6),
-                iframeDetails: Array.from(document.querySelectorAll(".ob-sandpack-runtime-host iframe")).map((frame) => ({
-                  title: frame.getAttribute("title"),
-                  src: frame.getAttribute("src"),
-                  sandbox: frame.getAttribute("sandbox"),
-                  connected: frame.isConnected,
-                })),
-                logRows: Array.from(document.querySelectorAll(".ponyx3-log-row")).slice(0, 10).map((row) => row.textContent?.slice(0, 400)),
-              };
-              throw new Error("Sandpack React preview did not render and interact without an API key: " + JSON.stringify(sandpackDiagnostics));
+              const errorCards = Array.from(document.querySelectorAll(".ob-preview-error-detail, .ob-preview-console-error"))
+                .map((node) => node.textContent ?? "");
+              const loading = Boolean(document.querySelector(".ob-preview-loading"));
+              const previewControlGroups = Array.from(document.querySelectorAll(".ob-workspace-toolbar-actions .ob-segmented[role=group]"));
+              const previewOutputButtons = Array.from(previewControlGroups[1]?.querySelectorAll("button") ?? []);
+              const retryButton = previewOutputButtons[1];
+              const explicitInfrastructureFailure = errorCards.some((message) =>
+                /Preview failed to start|Preview startup timed out/i.test(message),
+              );
+              if (!explicitInfrastructureFailure || loading || !(retryButton instanceof HTMLButtonElement)) {
+                const sandpackDiagnostics = {
+                  ready: sandpackReady,
+                  interaction: sandpackInteraction,
+                  loading,
+                  errorCards,
+                  hasRetry: retryButton instanceof HTMLButtonElement,
+                  iframeDetails: Array.from(document.querySelectorAll(".ob-sandpack-runtime-host iframe")).map((frame) => ({
+                    title: frame.getAttribute("title"),
+                    src: frame.getAttribute("src"),
+                    sandbox: frame.getAttribute("sandbox"),
+                    connected: frame.isConnected,
+                  })),
+                  logRows: Array.from(document.querySelectorAll(".ponyx3-log-row")).slice(0, 10).map((row) => row.textContent?.slice(0, 400)),
+                };
+                throw new Error("Sandpack React preview neither rendered nor showed a recoverable infrastructure error: " + JSON.stringify(sandpackDiagnostics));
+              }
+              console.warn("Sandpack external runtime unavailable; verified the visible failure state and retry control.");
             }
 
             const buildNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))

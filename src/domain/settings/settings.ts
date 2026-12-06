@@ -6,6 +6,12 @@ export type AssetSearchEngine = "pixabay" | "unsplash" | "pexels" | "disabled";
 export type LanguagePreference = "system" | "zh" | "en";
 export type ThemePreference = "system" | "light" | "dark";
 
+export const OPENROUTER_FREE_MODELS = [
+  { id: "particle-ai/particle-1:free", label: "Particle-1 (Free) — Recommended for Build" },
+  { id: "recursive/flint-v1.1:free", label: "Flint 1.1 (Free) — Coding & bug fixes" },
+  { id: "baidu/ernie-5.5-flash-preview:free", label: "ERNIE 5.5 Flash Preview (Free) — Chat & planning" },
+] as const;
+
 export interface AppSettings {
   readonly ai: {
     readonly apiType: ProviderType;

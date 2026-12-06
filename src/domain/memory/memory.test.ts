@@ -48,6 +48,24 @@ describe("MemoryBook", () => {
     expect(book.promptSection()).toBe("");
   });
 
+  it("allows deleting existing memories while long-term memory is disabled", () => {
+    const book = new MemoryBook(
+      true,
+      new SequentialIdGenerator(),
+      new FixedClock(100),
+    );
+    const added = book.apply([
+      { type: "add", content: "Use TypeScript", category: "preference" },
+    ]);
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    book.setEnabled(false);
+    expect(book.apply([{ type: "delete", id: added.value[0].id }])).toMatchObject({ ok: true });
+    expect(book.list()).toEqual([]);
+    expect(book.apply([{ type: "add", content: "Use Vue", category: "preference" }]))
+      .toMatchObject({ ok: false, error: { code: "disabled" } });
+  });
+
   it("builds a visible prompt section from accepted memories", () => {
     const book = new MemoryBook(
       true,

@@ -105,7 +105,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                           model: switchingToVercelGateway
                             ? "alibaba/qwen4-35b-a3b"
                             : switchingToOpenRouter
-                              ? "nvidia/nemotron-3.5-lightning:free"
+                              ? "nvidia/nemotron-3.5-lightning-free"
                               : nextProvider === "google"
                                 ? "gemini-3.5-flash-lite"
                                 : nextProvider === "openai" || nextProvider === "anthropic"

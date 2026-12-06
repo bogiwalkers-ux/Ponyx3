@@ -190,6 +190,9 @@ export class ProjectWorkspace {
     let content = original;
     for (let patchIndex = 0; patchIndex < patches.length; patchIndex += 1) {
       const patch = patches[patchIndex];
+      if (patch.search.length === 0) {
+        return err(this.failure("empty-search", index, rawPath, `Patch ${patchIndex + 1} must search for non-empty text`));
+      }
       const position = content.indexOf(patch.search);
       if (position < 0) {
         return err(

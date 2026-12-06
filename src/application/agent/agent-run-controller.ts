@@ -128,6 +128,16 @@ export class AgentRunController {
         }
 
         if (finishReason.value === null) {
+          if (assistantContent.length > 0) {
+            const partialAssistant: AssistantMessage = {
+              id: this.ids.next("message"),
+              role: "assistant",
+              createdAt: this.clock.now(),
+              content: assistantContent,
+            };
+            messages.push(partialAssistant);
+            observer.onMessage?.(partialAssistant);
+          }
           throw new Error("The AI provider ended the response without a finish event.");
         }
         if (finishReason.value === "error") {

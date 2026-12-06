@@ -6,6 +6,7 @@ import type {
   LanguagePreference,
   ProviderType,
   ThemePreference,
+  OPENROUTER_FREE_MODELS,
   WebSearchEngine,
 } from "@/domain/settings";
 import { useApplication } from "../runtime";
@@ -18,7 +19,8 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
   const [tab, setTab] = useState<"model" | "research" | "appearance" | "memory">("model");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const t = dictionary(resolveLanguage(settings.system.language));\n  const isOpenRouterPreset = OPENROUTER_FREE_MODELS.some((preset) => preset.id === settings.ai.model);
+  const t = dictionary(resolveLanguage(settings.system.language));
+  const isOpenRouterPreset = OPENROUTER_FREE_MODELS.some((preset) => preset.id === settings.ai.model);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -88,7 +90,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                           model: switchingToVercelGateway
                             ? "alibaba/qwen4-35b-a3b"
                             : switchingToOpenRouter
-                              ? ""
+                              ? OPENROUTER_FREE_MODELS[0].id
                               : nextProvider === "google"
                                 ? "gemini-3.5-flash-lite"
                                 : settings.ai.model,

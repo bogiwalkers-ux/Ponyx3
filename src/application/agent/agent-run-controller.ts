@@ -83,32 +83,49 @@ export class AgentRunController {
 
         const assistantContent: AssistantContent[] = [];
         const finishReason: { value: "stop" | "tool-calls" | "length" | "error" | null } = { value: null };
-        await withActionDeadline(this.abortController.signal, async (signal) => {
-          for await (const event of this.model.stream({
-            systemPrompt: options.systemPrompt,
-            messages: [...messages],
-            tools: this.tools.definitions(),
-            signal,
-          })) {
-            if (signal.aborted) throw signal.reason ?? createAbortError();
-            if (event.type === "text-delta") {
-              this.appendDelta(assistantContent, "text", event.delta);
-              observer.onDelta?.({ type: "text", value: event.delta });
-            } else if (event.type === "reasoning-delta") {
-              this.appendDelta(assistantContent, "reasoning", event.delta);
-              observer.onDelta?.({ type: "reasoning", value: event.delta });
-            } else if (event.type === "tool-call") {
-              assistantContent.push({
-                type: "tool-call",
-                callId: event.callId,
-                toolName: event.toolName,
-                input: event.input,
-              });
-            } else {
-              finishReason.value = event.reason;
+        try {
+          await withActionDeadline(this.abortController.signal, async (signal) => {
+            for await (const event of this.model.stream({
+              systemPrompt: options.systemPrompt,
+              messages: [...messages],
+              tools: this.tools.definitions(),
+              signal,
+            })) {
+              if (signal.aborted) throw signal.reason ?? createAbortError();
+              if (event.type === "text-delta") {
+                this.appendDelta(assistantContent, "text", event.delta);
+                observer.onDelta?.({ type: "text", value: event.delta });
+              } else if (event.type === "reasoning-delta") {
+                this.appendDelta(assistantContent, "reasoning", event.delta);
+                observer.onDelta?.({ type: "reasoning", value: event.delta });
+              } else if (event.type === "tool-call") {
+                assistantContent.push({
+                  type: "tool-call",
+                  callId: event.callId,
+                  toolName: event.toolName,
+                  input: event.input,
+                });
+              } else {
+                finishReason.value = event.reason;
+              }
             }
+          });
+        } catch (error) {
+          // Preserve partial streamed content if the provider or transport throws
+          // before it can send a finish event. Otherwise the UI showed deltas
+          // that vanished from persistent chat history as soon as the run failed.
+          if (assistantContent.length > 0) {
+            const partialAssistant: AssistantMessage = {
+              id: this.ids.next("message"),
+              role: "assistant",
+              createdAt: this.clock.now(),
+              content: assistantContent,
+            };
+            messages.push(partialAssistant);
+            observer.onMessage?.(partialAssistant);
           }
-        });
+          throw error;
+        }
 
         if (finishReason.value === null) {
           throw new Error("The AI provider ended the response without a finish event.");

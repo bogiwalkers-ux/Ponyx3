@@ -72,6 +72,9 @@ describe("FetchHttpClient", () => {
       new ReadableStream({
         start(controller) {
           controller.enqueue(new TextEncoder().encode("{"));
+          init?.signal?.addEventListener("abort", () => {
+            controller.error(new DOMException("Aborted", "AbortError"));
+          });
         },
       }),
       { status: 200 },

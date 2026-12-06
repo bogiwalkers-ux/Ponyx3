@@ -217,6 +217,37 @@ describe("AgentRunController", () => {
     });
   });
 
+  it("preserves partial assistant output when the provider stream throws", async () => {
+    const model: LanguageModelPort = {
+      async *stream() {
+        yield { type: "text-delta" as const, delta: "The provider started an answer" };
+        throw new Error("connection reset");
+      },
+    };
+    const controller = new AgentRunController(
+      model,
+      new ToolRegistry(),
+      new SequentialIdGenerator(),
+      new FixedClock(100),
+    );
+    const persistedMessages: unknown[] = [];
+
+    const result = await controller.run([], {
+      onMessage: (message) => persistedMessages.push(message),
+    });
+
+    expect(result.state).toMatchObject({
+      status: "failed",
+      error: { message: "connection reset" },
+    });
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0]).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "The provider started an answer" }],
+    });
+    expect(persistedMessages).toEqual(result.messages);
+  });
+
   it("fails instead of reporting success when the provider reaches its token limit", async () => {
     const model = new ScriptedModel([[
       { type: "text-delta", delta: "The page has been partially" },

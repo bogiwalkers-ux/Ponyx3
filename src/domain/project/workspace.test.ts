@@ -66,6 +66,19 @@ describe("ProjectWorkspace", () => {
     expect(workspace.revision).toBe(1);
   });
 
+  it("rejects an empty patch search without changing the file", () => {
+    const workspace = new ProjectWorkspace();
+    workspace.apply([{ type: "write-file", path: "src/App.tsx", content: "existing" }]);
+
+    const result = workspace.apply([
+      { type: "patch-file", path: "src/App.tsx", patches: [{ search: "", replace: "new" }] },
+    ]);
+
+    expect(result).toMatchObject({ ok: false, error: { code: "empty-search" } });
+    expect(workspace.read("src/App.tsx")).toEqual({ ok: true, value: "existing" });
+    expect(workspace.revision).toBe(1);
+  });
+
   it("rolls back the complete operation batch when a patch fails", () => {
     const workspace = new ProjectWorkspace();
     workspace.apply([{ type: "write-file", path: "src/App.tsx", content: "old" }]);

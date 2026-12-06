@@ -146,31 +146,50 @@ export class ApplicationSession {
   }
 
   resetConversation(id: ConversationId): Promise<Result<void, ApplicationError>> {
+    return this.resetConversations([id]);
+  }
+
+  /**
+   * Reset several conversations in one persistence commit. This keeps compound
+   * UI operations (Build + its private Chat) all-or-nothing if storage fails.
+   */
+  resetConversations(ids: readonly ConversationId[]): Promise<Result<void, ApplicationError>> {
     return this.enqueue(async () => {
-      const persisted = this.database.conversations[id];
-      if (!persisted) return this.notFound(id);
-      const { compressedContext: _removedContext, ...withoutCompressedContext } = persisted;
-      const reset: PersistedConversation = {
-        ...withoutCompressedContext,
-        conversation: {
-          ...persisted.conversation,
-          messages: [],
-          projectRevision: 0,
-          updatedAt: this.clock.now(),
-        },
-        project: {
-          revision: 0,
-          files: {},
-          directories: [],
-          initialized: false,
-        },
-      };
+      const uniqueIds = [...new Set(ids)];
+      if (uniqueIds.length === 0) return ok(undefined);
+      const nextConversations = { ...this.database.conversations };
+      for (const id of uniqueIds) {
+        const persisted = nextConversations[id];
+        if (!persisted) return this.notFound(id);
+        const { compressedContext: _removedContext, ...withoutCompressedContext } = persisted;
+        nextConversations[id] = {
+          ...withoutCompressedContext,
+          conversation: {
+            ...persisted.conversation,
+            messages: [],
+            projectRevision: 0,
+            updatedAt: this.clock.now(),
+          },
+          project: {
+            revision: 0,
+            files: {},
+            directories: [],
+            initialized: false,
+          },
+        };
+      }
       const committed = await this.commit({
         ...this.database,
-        conversations: { ...this.database.conversations, [id]: reset },
-        snapshots: { ...this.database.snapshots, [id]: [] },
+        conversations: nextConversations,
+        snapshots: Object.fromEntries(
+          Object.entries(this.database.snapshots).map(([id, snapshots]) =>
+            uniqueIds.includes(id as ConversationId) ? [id, []] : [id, snapshots],
+          ),
+        ),
       });
-      if (committed.ok) this.workspaces.delete(id);
+      if (committed.ok) {
+        for (const id of uniqueIds) this.workspaces.delete(id);
+      }
       return committed;
     });
   }

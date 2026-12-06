@@ -164,6 +164,22 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!settings || !apiKeyInput || !apiKeyStatus || !apiKeyStatus.textContent?.includes("API key belum diisi")) {
               throw new Error("Settings status missing: dialog=" + Boolean(settings) + ", keyInput=" + Boolean(apiKeyInput) + ", status=" + (apiKeyStatus?.textContent ?? "none"));
             }
+            const clearApiKey = Array.from(settings.querySelectorAll("button")).find((button) => button.textContent?.trim() === "Hapus API key");
+            if (!(clearApiKey instanceof HTMLButtonElement) || !clearApiKey.disabled) {
+              throw new Error("Clear API key action should be present and disabled when no key is configured");
+            }
+            const setInputValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+            setInputValue?.call(apiKeyInput, "PONYX3-SMOKE-ONLY-NOT-A-REAL-KEY");
+            apiKeyInput.dispatchEvent(new Event("input", { bubbles: true }));
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            if (clearApiKey.disabled) {
+              throw new Error("Clear API key action did not enable after entering a test value");
+            }
+            clearApiKey.click();
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            if (apiKeyInput.value !== "" || !clearApiKey.disabled || !apiKeyStatus.textContent?.includes("API key belum diisi")) {
+              throw new Error("Clear API key action did not clear the field and restore the empty-key status");
+            }
             settings.querySelector("header .ob-icon-button")?.click();
             await new Promise((resolve) => setTimeout(resolve, 100));
             if (document.querySelector(".ob-settings")) {

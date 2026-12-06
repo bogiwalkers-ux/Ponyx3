@@ -79,7 +79,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                           apiType: nextProvider,
                           apiKey: nextProvider === settings.ai.apiType ? settings.ai.apiKey : "",
                           apiBaseUrl: switchingToVercelGateway
-                            ? "https://ai-gateway.vercel.sh/v1"
+                            ? `${window.location.origin}/api/vercel-gateway/v1`
                             : switchingToOpenRouter
                               ? "https://openrouter.ai/api/v1"
                               : nextProvider === "google"
@@ -125,7 +125,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                   )}
                 </Field>
                 {settings.ai.apiType === "vercel-gateway" ? (
-                  <p className="ob-help">Gunakan API key Vercel AI Gateway. Model Qwen4 menggunakan ID alibaba/qwen4-35b-a3b; Nemotron menggunakan endpoint gratis nvidia/nemotron-3.5-lightning-free. Key disimpan di browser PONYX3 dan dikirim langsung ke Gateway; untuk penggunaan publik/produksi, pindahkan key ke backend server agar tidak terekspos di browser.</p>
+                  <p className="ob-help">Request Vercel AI Gateway pada mode Vite lokal diteruskan melalui proxy same-origin PONYX3 untuk menghindari kegagalan CORS. API key tetap tersimpan di penyimpanan browser dan digunakan sebagai header autentikasi; jangan gunakan konfigurasi ini sebagai penyimpanan rahasia untuk deployment publik.</p>
                 ) : (
                   <p className="ob-help">Gemini 3.5 Flash-Lite digunakan sebagai default. OpenRouter hanya aktif setelah dipilih manual di sini; setelah itu masukkan API key dan ID model yang ingin digunakan. API key disimpan di penyimpanan browser PONYX3, bukan di environment variable hosting (Netlify/bolt.new).</p>
                 )}

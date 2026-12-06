@@ -15,6 +15,7 @@ import {
   PREVIEW_INFRASTRUCTURE_RETRYING_MESSAGE,
   PREVIEW_FILE_SYNC_DELAY_MS,
   PREVIEW_READY_TIMEOUT_MS,
+  shouldRetryPreviewStartup,
 } from "./preview-stability";
 
 import { DEFAULT_ELEMENT_PROMPT_LABELS, instrumentPreviewDocument, usePreviewFrameEvents, type PreviewElementPromptLabels } from "./preview-document";
@@ -120,7 +121,7 @@ export function SandpackRuntime({
     const timer = window.setTimeout(() => {
       const status = coordinator.state(target)?.status;
       if (status === "ready" || status === "failed") return;
-      if (silentRetryRevision.current !== revision) {
+      if (shouldRetryPreviewStartup(revision, silentRetryRevision.current)) {
         silentRetryRevision.current = revision;
         coordinator.recordConsole(target, [{
           id: `preview-startup-retry-${revision}`,

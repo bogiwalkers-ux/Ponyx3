@@ -4,7 +4,7 @@ import { ProjectArchiveImportError, readProjectArchive } from "@/infrastructure/
 import { useApplication } from "../runtime";
 import { interpolate, useT } from "../i18n";
 import { Icon } from "../icons";
-import { sortSidebarConversations } from "./session-sidebar-model";
+import { groupSidebarConversations } from "./session-sidebar-model";
 
 export function SessionSidebar({
   collapsed,
@@ -34,11 +34,10 @@ export function SessionSidebar({
   const [importingProject, setImportingProject] = useState(false);
   const [projectImportError, setProjectImportError] = useState("");
   const [openMenuId, setOpenMenuId] = useState<ConversationId | null>(null);
-  const conversations = sortSidebarConversations(
+  const { active: activeConversations, archived: archivedConversations } = groupSidebarConversations(
     Object.values(database.conversations).filter(({ conversation }) => conversation.id !== hiddenConversationId),
   );
-  const activeConversations = conversations.filter(({ conversation }) => !conversation.archived);
-  const archivedConversations = conversations.filter(({ conversation }) => conversation.archived);
+  const conversations = [...activeConversations, ...archivedConversations];
 
   useEffect(() => {
     if (collapsed) setOpenMenuId(null);

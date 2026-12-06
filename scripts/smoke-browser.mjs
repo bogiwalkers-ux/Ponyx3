@@ -126,10 +126,31 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
     }, 200_000);
     socket.addEventListener("open", () => {
       socket.send(JSON.stringify({
+        id: 0,
+        method: "Emulation.setDeviceMetricsOverride",
+        params: { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false },
+      }));
+      socket.send(JSON.stringify({
         id: 1,
         method: "Runtime.evaluate",
         params: {
           expression: `(async () => {
+            if (window.innerWidth < 1200 || window.innerHeight < 800) {
+              throw new Error("Desktop viewport was not applied before the desktop layout smoke test");
+            }
+            const desktopHeader = document.querySelector(".ponyx3-topbar");
+            const desktopComposer = document.querySelector(".ponyx3-panel.is-visible .ob-composer");
+            const desktopNav = document.querySelector(".ponyx3-bottom-nav");
+            for (const [name, element] of [["header", desktopHeader], ["composer", desktopComposer], ["navigation", desktopNav]]) {
+              if (!(element instanceof HTMLElement)) throw new Error("Desktop " + name + " is missing");
+              const rect = element.getBoundingClientRect();
+              if (rect.left < -1 || rect.right > window.innerWidth + 1) {
+                throw new Error("Desktop " + name + " overflows the viewport");
+              }
+            }
+            if (desktopNav.querySelectorAll("button").length !== 5) {
+              throw new Error("Desktop navigation does not show all five primary tabs");
+            }
             const chat = document.querySelector(".ob-chat");
             const header = document.querySelector(".ob-chat-header");
             const title = document.querySelector(".ob-chat-header strong");

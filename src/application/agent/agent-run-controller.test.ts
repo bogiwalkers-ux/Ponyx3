@@ -228,7 +228,7 @@ describe("AgentRunController", () => {
       new SequentialIdGenerator(),
       new FixedClock(100),
     );
-    const persistedMessages: ConversationMessage[] = [];
+    const persistedMessages: unknown[] = [];
 
     const result = await controller.run([], {
       onMessage: (message) => persistedMessages.push(message),

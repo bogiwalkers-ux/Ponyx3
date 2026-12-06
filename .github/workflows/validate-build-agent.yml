@@ -8,6 +8,7 @@ on:
       - fix/preview-ready-handshake
       - feat/faster-openrouter-free-models
       - feat/unified-chat-project-reset
+      - feat/virtual-self-source-workspace
 
 permissions:
   contents: read

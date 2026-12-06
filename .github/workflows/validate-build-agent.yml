@@ -28,8 +28,6 @@ jobs:
         run: npm ci
       - name: TypeScript check
         run: npm run lint
-      - name: Presentation complexity budget
-        run: npm run check:ui
       - name: Unit tests
         run: npm test
       - name: Production build

@@ -185,6 +185,8 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!document.execCommand("insertText", false, "PONYX3 no-key composer smoke")) {
               throw new Error("Browser could not type into the Chat composer");
             }
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            if (chatSend.disabled) throw new Error("Chat send button stayed disabled after entering a draft");
             chatSend.click();
             await new Promise((resolve) => setTimeout(resolve, 150));
             const chatSettings = document.querySelector(".ob-settings");

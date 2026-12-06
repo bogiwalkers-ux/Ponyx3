@@ -420,6 +420,23 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!document.querySelector(".ponyx3-workspace-panel.is-visible .ob-preview-console.is-open")) {
               throw new Error("Console & Runtime did not open the Preview console");
             }
+            const hideConsoleButton = document.querySelector(".ponyx3-workspace-panel.is-visible .ob-workspace-toolbar-actions button[aria-label='Hide console']");
+            if (!(hideConsoleButton instanceof HTMLButtonElement)) throw new Error("Preview console hide control is missing");
+            hideConsoleButton.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            if (document.querySelector(".ponyx3-workspace-panel.is-visible .ob-preview-console.is-open")) {
+              throw new Error("Preview console failed to close from its toolbar");
+            }
+            toolsNav.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            const reopenConsoleCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
+              .find((button) => button.textContent?.includes("Console & Runtime"));
+            if (!(reopenConsoleCard instanceof HTMLButtonElement)) throw new Error("Console & Runtime card disappeared after closing the console");
+            reopenConsoleCard.click();
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            if (!document.querySelector(".ponyx3-workspace-panel.is-visible .ob-preview-console.is-open")) {
+              throw new Error("Console & Runtime could not reopen the console after it was closed");
+            }
 
             // Export Project must trigger a non-empty ZIP download.
             toolsNav.click();

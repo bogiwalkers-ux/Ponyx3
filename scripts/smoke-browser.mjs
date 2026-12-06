@@ -134,10 +134,19 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             const header = document.querySelector(".ob-chat-header");
             const title = document.querySelector(".ob-chat-header strong");
             const composer = document.querySelector(".ob-composer textarea");
-            const importZip = document.querySelector(".ponyx3-import-zip");
+            const importZip = document.querySelector(".ponyx3-build-attach");
             const brand = document.querySelector(".ponyx3-brand strong");
             if (!chat || !header || !title || !composer || !importZip || !brand) {
               throw new Error("Build UI is missing its chat input, ZIP import control, or brand");
+            }
+            const composerInput = composer.closest(".ob-composer-input");
+            const importRect = importZip.getBoundingClientRect();
+            const promptRect = composer.getBoundingClientRect();
+            if (!composerInput?.contains(importZip) || importRect.left >= promptRect.left + 48) {
+              throw new Error("ZIP import control is not positioned to the left of the Build prompt input");
+            }
+            if (Array.from(document.querySelectorAll(".ob-session")).some((item) => item.textContent?.includes("PONYX3 Chat"))) {
+              throw new Error("Internal Chat conversation is incorrectly listed as a separate project");
             }
             if (title.textContent?.trim() !== "Build" || brand.textContent?.trim() !== "PONYX3") {
               throw new Error("Build panel or PONYX3 brand did not render correctly");

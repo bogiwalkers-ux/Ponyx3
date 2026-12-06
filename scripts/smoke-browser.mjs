@@ -465,6 +465,11 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               if (event.data.text === "React interaction works") sandpackInteraction = true;
             };
             window.addEventListener("message", onSandpackSmokeMessage);
+            const newProjectButton = document.querySelector(".ob-new-button")
+              ?? document.querySelector(".ob-sidebar-collapsed-top button:nth-child(2)");
+            if (!(newProjectButton instanceof HTMLButtonElement)) throw new Error("New project control is missing");
+            newProjectButton.click();
+            await new Promise((resolve) => setTimeout(resolve, 200));
             toolsNav.click();
             await new Promise((resolve) => setTimeout(resolve, 100));
             const reactZipBase64 = "UEsDBBQAAAAIAK1Zhl32TkzStwAAAP4AAAAKAAAAaW5kZXguaHRtbC1Pu24DMQz7FdVzLm7RpYPtT2gKZGlH1VJxQvw42Mol+fs6uSyESFEE5V6oRr0tDLPmFNwTGSm4zIoQZ2yd1Zuz/k0f5qkWzOzNKnxZalMDsRblMlwXIZ098SqRpwfZgRRRwTT1iIn92/51pKho4vB1+Pz5focjFlownuCY64md3ZbObjV+K92CI1lByJtWq457O3hwPTZZFO79vcmVzokN9Ba9sQNtRil77de7f7OOYYuzj0f/AVBLAwQUAAAACACtWYZdGFsYt6AAAAD4AAAADAAAAHBhY2thZ2UuanNvbl2PwQrCMBBEf6Xs2awprYg9efBHQrJorE1CNhZL6b+b1Irgcd7ODLMzODUQdBC8m16NYOVMULoXPPieYAcjRbbeZUeNEmUmrKMNiaGbgZOKKZ9Gm6gS4uY5VRLlZjQ0bjdYigrkDDltac1GUrpk69NmX4EwfvjBNTZe/pLnUnnnfXg8r9aJb1GLDba5J02BPhszPOARm/JGWVFki3XuXd5QSwMEFAAAAAgArVmGXQfRHE1hAQAAfgIAAAwAAABzcmMvbWFpbi50c3itkk1PwzAMhu/9FSanFm3t0MSFdUWAduDAhzYOIMQhpO6o2sYlSbVNU/87adONcedm+bVfP3aSVzUpA0vkwkCmqAKmupjNvNxJexA2Y3BJZKA9rRmnVEWizFF25V7WSGFyknBT134Aew+cbdhoXGQZCuPb9DzpFYBNLlPahDVXtj+sSZsH1Jqv0d+DpkYJvAJWk9xtp2PNZVpzUYx1RQWyERjcGis7bGuQosKUQTsCds6CWT9AkNQGeM/0kleoYH4YqtF0GWoOSCmJpuo4vhtUuxWWlpaUzz4bY0iy4Dq0e4rCD0ZwOZkMAxSaRklwDoOzKJGrg/fJ7L7F4r1/9NHQGlc8l0n8dZE8Pz2+vU5hNSwKq27ROLJK7BiA5F2HMN//mfcP58ulQeVQYUOq0Mc7tomrcGIcOZIkjnrsmdd63u/f8I83XKNZlNiFt7v71GfKqiw4C0L3UH5sPwhEiT3ED1BLAQIUAxQAAAAIAK1Zhl32TkzStwAAAP4AAAAKAAAAAAAAAAAAAACAAQAAAABpbmRleC5odG1sUEsBAhQDFAAAAAgArVmGXRhbGLegAAAA+AAAAAwAAAAAAAAAAAAAAIAB3wAAAHBhY2thZ2UuanNvblBLAQIUAxQAAAAIAK1Zhl0H0RxNYQEAAH4CAAAMAAAAAAAAAAAAAACAAakBAABzcmMvbWFpbi50c3hQSwUGAAAAAAMAAwCsAAAANAMAAAAA";
@@ -513,6 +518,13 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               }
               console.warn("Sandpack external runtime unavailable; verified the visible failure state and retry control.");
             }
+
+            const originalProjectRow = Array.from(document.querySelectorAll(".ob-session"))
+              .find((row) => row.textContent?.includes("pony-smoke"));
+            const originalProjectButton = originalProjectRow?.querySelector(".ob-session-main");
+            if (!(originalProjectButton instanceof HTMLButtonElement)) throw new Error("Original HTML smoke project is missing after React preview test");
+            originalProjectButton.click();
+            await new Promise((resolve) => setTimeout(resolve, 150));
 
             const buildNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
               .find((button) => button.textContent?.trim() === "Build");

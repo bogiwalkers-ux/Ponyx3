@@ -32,8 +32,7 @@ describe("settings domain", () => {
 
   it("exposes verified OpenRouter free presets for coding and chat", () => {
     expect(OPENROUTER_FREE_MODELS.map((model) => model.id)).toEqual([
-      "particle-ai/particle-1:free",
-      "recursive/flint-v1.1:free",
+      "nvidia/nemotron-3.5-lightning:free",
       "baidu/ernie-5.5-flash-preview:free",
     ]);
   });

@@ -124,6 +124,53 @@ describe("CodingAgentService", () => {
     ]);
   });
 
+  it("allows a new Build run after a previous run fails", async () => {
+    const ids = new SequentialIdGenerator();
+    const session = new ApplicationSession(
+      createEmptyDatabase(1),
+      new AppDatabaseRepository(new InMemoryKeyValueStorage()),
+      ids,
+      new FixedClock(100),
+    );
+    const created = await session.createConversation();
+    if (!created.ok) throw new Error("create failed");
+    const model = new ScriptedModel([
+      [
+        { type: "text-delta", delta: "Partial output" },
+        { type: "finish", reason: "length" },
+      ],
+      [
+        { type: "text-delta", delta: "Build recovered." },
+        { type: "finish", reason: "stop" },
+      ],
+    ]);
+    const service = new CodingAgentService(
+      session,
+      model,
+      new PreviewCoordinator(),
+      ids,
+      new FixedClock(100),
+    );
+
+    const failed = await service.run(created.value, [
+      { type: "text", text: "Build a site" },
+    ]);
+    expect(failed).toMatchObject({ ok: true, value: { state: { status: "failed" } } });
+    expect(service.isRunning(created.value)).toBe(false);
+
+    const recovered = await service.run(created.value, [
+      { type: "text", text: "Continue with a shorter implementation" },
+    ]);
+    expect(recovered).toMatchObject({ ok: true, value: { state: { status: "completed" } } });
+    expect(service.isRunning(created.value)).toBe(false);
+    expect(session.snapshot().conversations[created.value].conversation.messages).toMatchObject([
+      { role: "user" },
+      { role: "assistant", content: [{ type: "text", text: "Partial output" }] },
+      { role: "user" },
+      { role: "assistant", content: [{ type: "text", text: "Build recovered." }] },
+    ]);
+  });
+
   it("rejects missing conversations before contacting the model", async () => {
     const ids = new SequentialIdGenerator();
     const model = new ScriptedModel([]);

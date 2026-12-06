@@ -290,8 +290,9 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (previewInteraction?.text !== "Interaction works") {
               throw new Error("Local Preview did not execute the project script interaction");
             }
-            const consoleButton = Array.from(document.querySelectorAll(".ponyx3-workspace-toolbar-actions button"))
-              .find((button) => /console/i.test(button.getAttribute("aria-label") ?? ""));
+            const previewControlGroups = Array.from(document.querySelectorAll(".ponyx3-workspace-toolbar-actions .ob-segmented[role=group]"));
+            const previewOutputButtons = Array.from(previewControlGroups[1]?.querySelectorAll("button") ?? []);
+            const consoleButton = previewOutputButtons[2];
             if (!(consoleButton instanceof HTMLButtonElement)) throw new Error("Preview console toggle is missing");
             consoleButton.click();
             await new Promise((resolve) => setTimeout(resolve, 200));

@@ -29,29 +29,32 @@ export class FetchHttpClient implements HttpClient {
   ) {}
 
   async json<T>(url: string, request: HttpRequest = {}): Promise<Result<T, HttpError>> {
-    const response = await this.request(url, request);
-    if (!response.ok) return response;
-    try {
-      return ok((await response.value.json()) as T);
-    } catch {
-      return err({
-        code: "invalid-json",
-        url: redactSensitiveUrl(url),
-        message: "The response body is not valid JSON",
-      });
-    }
+    return this.request(url, request, async (response, safeUrl) => {
+      try {
+        return ok((await response.json()) as T);
+      } catch {
+        return err({
+          code: "invalid-json",
+          url: safeUrl,
+          message: "The response body is not valid JSON",
+        });
+      }
+    });
   }
 
   async text(url: string, request: HttpRequest = {}): Promise<Result<string, HttpError>> {
-    const response = await this.request(url, request);
-    return response.ok ? ok(await response.value.text()) : response;
+    return this.request(url, request, async (response) => ok(await response.text()));
   }
 
-  private async request(
+  private async request<T>(
     url: string,
     request: HttpRequest,
-  ): Promise<Result<Response, HttpError>> {
+    readResponse: (response: Response, safeUrl: string) => Promise<Result<T, HttpError>>,
+  ): Promise<Result<T, HttpError>> {
     const safeUrl = redactSensitiveUrl(url);
+    if (request.signal?.aborted) {
+      return err({ code: "aborted", url: safeUrl, message: "The request was aborted" });
+    }
     const controller = new AbortController();
     let timedOut = false;
     const timeout = setTimeout(() => {
@@ -60,6 +63,8 @@ export class FetchHttpClient implements HttpClient {
     }, request.timeoutMs ?? this.defaultTimeoutMs);
     const onAbort = () => controller.abort();
     request.signal?.addEventListener("abort", onAbort, { once: true });
+    // Cover an abort racing with listener registration.
+    if (request.signal?.aborted) controller.abort();
     try {
       const response = await this.fetcher(url, {
         method: request.method ?? "GET",
@@ -79,7 +84,7 @@ export class FetchHttpClient implements HttpClient {
           message: `HTTP ${response.status}${detail ? `: ${detail}` : ""}`,
         });
       }
-      return ok(response);
+      return await readResponse(response, safeUrl);
     } catch (error) {
       if (timedOut) return err({ code: "timeout", url: safeUrl, message: "The request timed out" });
       if (request.signal?.aborted) {

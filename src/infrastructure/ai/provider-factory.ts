@@ -30,7 +30,14 @@ const VERSION_PATHS: Readonly<Record<AiProviderType, string>> = {
   "vercel-gateway": "/v1",
 };
 
-export function resolveProviderBaseUrl(baseUrl: string, type: AiProviderType): string {
+export function resolveProviderBaseUrl(
+  baseUrl: string,
+  type: AiProviderType,
+  appOrigin?: string,
+): string {
+  if (type === "vercel-gateway" && appOrigin) {
+    return `${appOrigin.replace(/\/+$/, "")}/api/vercel-gateway/v1`;
+  }
   const normalized = baseUrl.trim().replace(/\/+$/, "");
   return /\/v\d+(?:\w*)$/.test(normalized)
     ? normalized
@@ -41,7 +48,8 @@ export function createAiProviderRuntime(
   config: AiProviderConfig,
   options: { readonly thinkingBudget?: number; readonly builtinSearch?: boolean } = {},
 ): AiProviderRuntime {
-  const baseURL = resolveProviderBaseUrl(config.baseUrl, config.type);
+  const appOrigin = typeof window === "undefined" ? undefined : window.location.origin;
+  const baseURL = resolveProviderBaseUrl(config.baseUrl, config.type, appOrigin);
   const headers = { ...config.headers };
   const thinkingBudget = options.thinkingBudget ?? 10_000;
   let model: LanguageModel;

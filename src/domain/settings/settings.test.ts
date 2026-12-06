@@ -37,6 +37,15 @@ describe("settings domain", () => {
     ]);
   });
 
+  it("migrates saved Particle and Flint OpenRouter selections to Nemotron Lightning", () => {
+    for (const oldModel of ["particle-ai/particle-1:free", "recursive/flint-v1.1:free"]) {
+      expect(normalizeSettings({
+        ...DEFAULT_SETTINGS,
+        ai: { apiType: "openai-compatible", apiKey: "test-key", apiBaseUrl: "https://openrouter.ai/api/v1", model: oldModel },
+      }).ai.model).toBe("nvidia/nemotron-3.5-lightning:free");
+    }
+  });
+
   it("preserves the Vercel AI Gateway provider and selected model", () => {
     expect(normalizeSettings({ ...DEFAULT_SETTINGS, ai: { apiType: "vercel-gateway", apiKey: "gateway-key", apiBaseUrl: "https://ai-gateway.vercel.sh/v1", model: "nvidia/nemotron-3.5-lightning-free" } }).ai).toMatchObject({ apiType: "vercel-gateway", model: "nvidia/nemotron-3.5-lightning-free" });
   });

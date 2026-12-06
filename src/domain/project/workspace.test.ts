@@ -124,6 +124,19 @@ describe("ProjectWorkspace", () => {
     expect(workspace.snapshot().files.size).toBe(0);
   });
 
+  it("rejects a project over 32 MiB atomically", () => {
+    const workspace = new ProjectWorkspace();
+    const content = "x".repeat(16 * 1024 * 1024);
+    const result = workspace.apply([
+      { type: "write-file", path: "assets/one.bin", content },
+      { type: "write-file", path: "assets/two.bin", content },
+      { type: "write-file", path: "assets/three.bin", content },
+    ]);
+    expect(result).toMatchObject({ ok: false, error: { code: "project-too-large" } });
+    expect(workspace.revision).toBe(0);
+    expect(workspace.snapshot().files.size).toBe(0);
+  });
+
   it("rejects projects with more than 1,000 files atomically", () => {
     const workspace = new ProjectWorkspace();
     const operations = Array.from({ length: 1_001 }, (_, index) => ({

@@ -439,6 +439,68 @@ describe("AgentRunController", () => {
     });
   });
 
+  it("adds a browser entry when the forced console check reports none", async () => {
+    const ids = new SequentialIdGenerator();
+    const initialWriteId = ids.next("tool-call");
+    const entryWriteId = ids.next("tool-call");
+    const model = new ScriptedModel([
+      [
+        { type: "tool-call", callId: initialWriteId, toolName: "write_file", input: { path: "src/App.tsx", content: "export default function App(){return null}" } },
+        { type: "finish", reason: "tool-calls" },
+      ],
+      [
+        { type: "text-delta", delta: "The app files are ready." },
+        { type: "finish", reason: "stop" },
+      ],
+      [
+        { type: "tool-call", callId: entryWriteId, toolName: "write_file", input: { path: "index.html", content: "<div id=\"root\"></div>" } },
+        { type: "finish", reason: "tool-calls" },
+      ],
+      [
+        { type: "text-delta", delta: "Added the browser entry." },
+        { type: "finish", reason: "stop" },
+      ],
+      [
+        { type: "text-delta", delta: "Preview is ready." },
+        { type: "finish", reason: "stop" },
+      ],
+    ]);
+    const writes: unknown[] = [];
+    const writeTool: AgentTool = {
+      definition: { name: "write_file", description: "Write", inputSchema: {} },
+      execute: vi.fn(async (input) => {
+        writes.push(input);
+        return { ok: true as const, value: { revision: writes.length + 1, changes: [] } };
+      }),
+    };
+    let consoleChecks = 0;
+    const consoleTool: AgentTool = {
+      definition: { name: "get_console_logs", description: "Console", inputSchema: {} },
+      execute: vi.fn(async () => {
+        consoleChecks += 1;
+        return consoleChecks === 1
+          ? { ok: false as const, error: { code: "preview.no-entry", message: "No browser entry page exists." } }
+          : { ok: true as const, value: { revision: 3, status: "ready", logs: [] } };
+      }),
+    };
+    const controller = new AgentRunController(
+      model,
+      new ToolRegistry([writeTool, consoleTool]),
+      ids,
+      new FixedClock(100),
+    );
+    const result = await controller.run([]);
+
+    expect(consoleTool.execute).toHaveBeenCalledTimes(2);
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toMatchObject({ path: "index.html" });
+    expect(result.state.status).toBe("completed");
+    expect(result.messages.at(-1)).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "Preview is ready." }],
+    });
+  });
+
   it("treats plain terminal server error text as a console problem", async () => {
     const ids = new SequentialIdGenerator();
     const writeCallId = ids.next("tool-call");

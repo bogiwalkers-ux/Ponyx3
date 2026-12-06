@@ -41,8 +41,33 @@ describe("PreviewCoordinator", () => {
     coordinator.request({ revision: 2, reason: "files-changed", restart: false });
     coordinator.markReady(1);
     coordinator.recordConsole(1, [{ id: "old", method: "error", data: ["stale"] }]);
-    expect(coordinator.state(1)).toMatchObject({ status: "queued", logs: [] });
+    expect(coordinator.state(1)).toBeNull();
     expect(coordinator.state(2)).toMatchObject({ status: "queued", logs: [] });
+  });
+
+  it("retains only the latest 500 console entries for a revision", () => {
+    const coordinator = new PreviewCoordinator();
+    coordinator.request({ revision: 1, reason: "files-changed", restart: false });
+    coordinator.recordConsole(1, Array.from({ length: 600 }, (_, index) => ({
+      id: `log-${index}`,
+      method: "log" as const,
+      data: [`entry ${index}`],
+    })));
+
+    const state = coordinator.state(1);
+    expect(state?.logs).toHaveLength(500);
+    expect(state?.logs[0].id).toBe("log-100");
+    expect(state?.logs.at(-1)?.id).toBe("log-599");
+  });
+
+  it("drops stale revision states after a newer revision is requested", () => {
+    const coordinator = new PreviewCoordinator();
+    coordinator.request({ conversationId: "project-a", revision: 1, reason: "files-changed", restart: false });
+    coordinator.markReady({ conversationId: "project-a", revision: 1 });
+    coordinator.request({ conversationId: "project-a", revision: 2, reason: "files-changed", restart: false });
+
+    expect(coordinator.state({ conversationId: "project-a", revision: 1 })).toBeNull();
+    expect(coordinator.state({ conversationId: "project-a", revision: 2 })).toMatchObject({ status: "queued" });
   });
 
   it("settles an older waiter as superseded", async () => {

@@ -164,6 +164,33 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
             if (!settings || !apiKeyInput || !apiKeyStatus || !apiKeyStatus.textContent?.includes("API key belum diisi")) {
               throw new Error("Settings status missing: dialog=" + Boolean(settings) + ", keyInput=" + Boolean(apiKeyInput) + ", status=" + (apiKeyStatus?.textContent ?? "none"));
             }
+            const providerSelect = settings.querySelector(".ob-settings-content .ob-field select");
+            const setSelectValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+            if (!(providerSelect instanceof HTMLSelectElement) || !setSelectValue || providerSelect.value !== "google") {
+              throw new Error("Gemini must be the default AI provider on a fresh installation");
+            }
+            const modelInput = settings.querySelector('input[placeholder="gemini-3.5-flash-lite"]');
+            if (!(modelInput instanceof HTMLInputElement) || modelInput.value !== "gemini-3.5-flash-lite") {
+              throw new Error("Gemini Flash-Lite must be the default model on a fresh installation");
+            }
+            setSelectValue.call(providerSelect, "openai-compatible");
+            providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            const openRouterModel = settings.querySelectorAll(".ob-settings-content .ob-field select")[1];
+            const apiBaseUrlInput = settings.querySelector(".ob-settings-content .ob-field input");
+            if (!(openRouterModel instanceof HTMLSelectElement) ||
+                openRouterModel.value !== "nvidia/nemotron-3.5-lightning:free" ||
+                !(apiBaseUrlInput instanceof HTMLInputElement) ||
+                apiBaseUrlInput.value !== "https://openrouter.ai/api/v1") {
+              throw new Error("Manual OpenRouter selection did not load its default free model and endpoint");
+            }
+            setSelectValue.call(providerSelect, "google");
+            providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            const restoredGeminiModel = settings.querySelector('input[placeholder="gemini-3.5-flash-lite"]');
+            if (!(restoredGeminiModel instanceof HTMLInputElement) || restoredGeminiModel.value !== "gemini-3.5-flash-lite") {
+              throw new Error("Switching back from OpenRouter did not restore Gemini defaults");
+            }
             const saveSettings = async (dialog) => {
               const saveButton = dialog.querySelector("footer button.ob-primary-button");
               if (!(saveButton instanceof HTMLButtonElement)) throw new Error("Settings save button is missing");

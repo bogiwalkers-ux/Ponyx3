@@ -651,11 +651,17 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                 }
                 if (!(projectMenu instanceof HTMLElement)) throw new Error("Project actions menu is missing after opening the drawer");
                 projectMenu.click();
-                const resetButton = Array.from(document.querySelectorAll(".ob-popover button"))
+                const resetButton = Array.from(importedProjectRow.querySelectorAll(".ob-popover button"))
                   .find((button) => button.textContent?.trim() === "Reset Project");
-                if (!(resetButton instanceof HTMLButtonElement)) throw new Error("Reset Project action is missing");
-                window.confirm = () => true;
+                if (!(resetButton instanceof HTMLButtonElement)) throw new Error("Reset Project action is missing from the imported project row");
+                let resetConfirmCalled = false;
+                let resetAlertMessage = "";
+                window.confirm = () => { resetConfirmCalled = true; return true; };
+                window.alert = (message) => { resetAlertMessage = String(message); };
                 resetButton.click();
+                await new Promise((resolve) => setTimeout(resolve, 300));
+                if (!resetConfirmCalled) throw new Error("Reset Project button did not invoke its confirmation");
+                if (resetAlertMessage) throw new Error("Reset Project reported a failure: " + resetAlertMessage);
                 const buildNav = Array.from(document.querySelectorAll(".ponyx3-bottom-nav button"))
                   .find((button) => button.textContent?.trim() === "Build");
                 buildNav?.click();

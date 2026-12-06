@@ -221,6 +221,7 @@ export function SessionSidebar({
           </button>
           <button className="is-danger" onClick={() => {
             setOpenMenuId(null);
+            if (!window.confirm(t.sidebar.deleteConfirm)) return;
             void runtime.session.deleteConversation(conversation.id).then((result) => {
               if (result.ok) onConversationDeleted?.(conversation.id);
               else window.alert(`Could not delete project: ${result.error.message}`);

@@ -17,15 +17,16 @@ const WorkspacePanel = lazy(() =>
 type MainTab = "build" | "chat" | "tools" | "preview" | "logs";
 
 export function AppShell() {
-  const { database, runtime, services } = useApplication();
+  const { database, runtime, services, preview } = useApplication();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia("(max-width: 900px)").matches);
   const [selectedElements, setSelectedElements] = useState<Readonly<Record<ConversationId, PreviewElementSelection | null>>>({});
   const [elementPromptRequest, setElementPromptRequest] = useState<PreviewElementPromptRequest | null>(null);
   const [tab, setTab] = useState<MainTab>("build");
   const [buildId, setBuildId] = useState<ConversationId | null>(null);
   const [chatId, setChatId] = useState<ConversationId | null>(null);
+  const [pendingBuildIdea, setPendingBuildIdea] = useState<string | null>(null);
+  const [pendingRepairId, setPendingRepairId] = useState<ConversationId | null>(null);
   const [bootstrapped, setBootstrapped] = useState(false);
   const [toolsEditorOpen, setToolsEditorOpen] = useState(false);
   const [openRuntimeConsole, setOpenRuntimeConsole] = useState(false);
@@ -45,6 +46,15 @@ export function AppShell() {
     return () => { window.removeEventListener("error", onError); window.removeEventListener("unhandledrejection", onRejection); if (console.error === onConsoleError) console.error = originalError; if (console.warn === onConsoleWarn) console.warn = originalWarn; };
   }, []);
   useEffect(() => { try { window.localStorage.setItem("ponyx3.logs.v1", JSON.stringify(appLogs.slice(0, 500))); } catch { /* storage may be unavailable */ } }, [appLogs]);
+  useEffect(() => runtime.session.subscribePersistenceConflicts((message) => {
+    addAppLog({
+      level: "error",
+      source: "Database Conflict",
+      message,
+      detail: "A stale tab write was rejected to prevent newer project data from being overwritten.",
+    });
+    window.alert(`PONYX3 mendeteksi perubahan data dari tab lain. Perubahan dari tab ini tidak disimpan agar data terbaru tidak tertimpa. Muat ulang halaman untuk mengambil data terbaru. Detail: ${message}`);
+  }), [runtime.session]);
   const toolsImportInput = useRef<HTMLInputElement>(null);
   const initializationStarted = useRef(false);
 
@@ -61,7 +71,7 @@ export function AppShell() {
         ?? (database.activeConversationId && database.conversations[database.activeConversationId]?.conversation.title !== "PONYX3 Chat" ? database.activeConversationId : null);
       if (!projectId || !database.conversations[projectId]) {
         const created = await runtime.session.createConversation({ title: "PONYX3 Build" });
-        if (!created.ok) return;
+        if (!created.ok) throw new Error(created.error.message);
         projectId = created.value;
       }
       setBuildId(projectId);
@@ -70,15 +80,20 @@ export function AppShell() {
         setChatId(existingChat);
       } else {
         const createdChat = await runtime.session.createConversation({ title: "PONYX3 Chat" });
-        if (!createdChat.ok) return;
+        if (!createdChat.ok) throw new Error(createdChat.error.message);
         setChatId(createdChat.value);
         window.localStorage.setItem("ponyx3.chatConversationId", createdChat.value);
       }
       window.localStorage.setItem("ponyx3.buildConversationId", projectId);
-      await runtime.session.switchConversation(projectId);
+      const switched = await runtime.session.switchConversation(projectId);
+      if (!switched.ok) throw new Error(switched.error.message);
       setBootstrapped(true);
     }
-    void ensureSessions();
+    void ensureSessions().catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      addAppLog({ level: "error", source: "Application Startup", message, detail: error instanceof Error ? error.stack : undefined });
+      window.alert(`PONYX3 gagal menyiapkan project karena penyimpanan berubah atau bermasalah: ${message} Muat ulang halaman untuk mengambil data terbaru.`);
+    });
   // Session IDs are intentionally initialized once, then maintained by this shell.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runtime.session]);
@@ -112,8 +127,10 @@ export function AppShell() {
         if (buildMissing) {
           const next = Object.values(database.conversations)
             .map((item) => item.conversation)
-            .filter((item) => item.id !== chatId && item.title !== "PONYX3 Chat")
-            .sort((left, right) => right.updatedAt - left.updatedAt)[0]?.id;
+            .filter((item) => item.id !== chatId && item.title !== "PONYX3 Chat" && !item.archived)
+            .sort((left, right) =>
+              Number(right.pinned) - Number(left.pinned) || right.updatedAt - left.updatedAt,
+            )[0]?.id;
           if (next) setBuildId(next);
           else {
             const created = await runtime.session.createConversation({ title: "PONYX3 Build" });
@@ -135,34 +152,43 @@ export function AppShell() {
 
   const chatConversation = chatId ? database.conversations[chatId] : null;
   const buildConversation = buildId ? database.conversations[buildId] : null;
-  const resetCurrentProject = async () => {
-    if (!buildId || !window.confirm("Reset project ini? Semua file/hasil Build, log, riwayat chat, dan riwayat Build akan dihapus. Tindakan ini tidak bisa dibatalkan.")) return;
-    setProjectMenuOpen(false);
-    const buildReset = await runtime.session.resetConversation(buildId);
-    if (!buildReset.ok) {
-      window.alert(`Reset project gagal: ${buildReset.error.message}`);
+  const resetProject = async (projectId: ConversationId) => {
+    if (!window.confirm("Reset project ini? Semua file project ini, seluruh riwayat Chat, dan seluruh riwayat log akan dihapus. Project lain tidak akan berubah. Tindakan ini tidak bisa dibatalkan.")) return;
+    // Stop active agents before clearing persisted state so late tool writes or
+    // message appends cannot repopulate a project immediately after its reset.
+    await services?.agent.cancelAndWait(projectId);
+    if (chatId && chatId !== projectId) await services?.agent.cancelAndWait(chatId);
+    const conversationsToReset = [projectId];
+    if (chatId && database.conversations[chatId] && chatId !== projectId) {
+      conversationsToReset.push(chatId);
+    }
+    const reset = await runtime.session.resetConversations(conversationsToReset);
+    if (!reset.ok) {
+      window.alert(`Reset project gagal. Tidak ada data yang diubah: ${reset.error.message}`);
       return;
     }
-    if (chatId && database.conversations[chatId]) {
-      const chatReset = await runtime.session.resetConversation(chatId);
-      if (!chatReset.ok) {
-        window.alert(`Project sudah di-reset, tetapi riwayat Chat gagal dihapus: ${chatReset.error.message}`);
-        return;
-      }
-    }
+    preview.clearConversation(projectId);
+    if (chatId && chatId !== projectId) preview.clearConversation(chatId);
     setAppLogs([]);
     window.localStorage.removeItem("ponyx3.logs.v1");
-    setSelectedElements((current) => ({ ...current, [buildId]: null }));
+    setSelectedElements((current) => ({ ...current, [projectId]: null }));
     setElementPromptRequest(null);
     setOpenRuntimeConsole(false);
     setToolsEditorOpen(false);
-    setTab("build");
+    if (projectId === buildId) setTab("build");
   };
 
-
   const sendIdeaToBuild = async (idea: string) => {
-    if (!idea.trim()) return;
-    if (!buildId || !services) { setSettingsOpen(true); return; }
+    if (!idea.trim() || !buildId) return;
+    if (!services) {
+      // The user explicitly chose "Send to Build". Keep that intent while
+      // Settings is open instead of silently dropping the idea when no key exists.
+      setPendingBuildIdea(idea);
+      setSettingsOpen(true);
+      addAppLog({ level: "info", source: "Chat → Build", message: "Ide menunggu konfigurasi API key di Settings." });
+      return;
+    }
+    setPendingBuildIdea(null);
     setTab("build");
     addAppLog({ level: "info", source: "Chat → Build", message: "Ide dikirim ke Build Agent." });
     try {
@@ -188,6 +214,36 @@ export function AppShell() {
     }
   };
 
+  useEffect(() => {
+    if (!services || !pendingBuildIdea) return;
+    const idea = pendingBuildIdea;
+    setPendingBuildIdea(null);
+    void sendIdeaToBuild(idea);
+  }, [services, pendingBuildIdea, buildId]);
+
+  const runAiRepair = async (projectId: ConversationId) => {
+    if (!services) return;
+    setTab("build");
+    addAppLog({ level: "info", source: "AI Repair", message: "Audit dan perbaikan project dimulai." });
+    try {
+      const run = services.agent.isRunning(projectId)
+        ? services.agent.interruptAndRun.bind(services.agent)
+        : services.agent.run.bind(services.agent);
+      const result = await run(projectId, [{ type: "text", text: "Audit project ini secara menyeluruh. Periksa struktur file, package.json, konfigurasi build, error TypeScript/JavaScript, dan penyebab Preview gagal. Jangan menghapus atau menulis ulang project secara keseluruhan. Perbaiki hanya masalah yang terbukti, pertahankan fitur dan desain yang ada, lalu laporkan file yang diubah serta hasil pemeriksaan." }]);
+      if (!result.ok) addAppLog({ level: "error", source: "AI Repair", message: result.error.message, detail: JSON.stringify(result.error) });
+      else addAppLog({ level: "info", source: "AI Repair", message: "Audit/perbaikan selesai. Periksa hasil dan Preview." });
+    } catch (error) {
+      addAppLog({ level: "error", source: "AI Repair", message: error instanceof Error ? error.message : String(error), detail: error instanceof Error ? error.stack : undefined });
+    }
+  };
+
+  useEffect(() => {
+    if (!services || !pendingRepairId) return;
+    const projectId = pendingRepairId;
+    setPendingRepairId(null);
+    void runAiRepair(projectId);
+  }, [services, pendingRepairId]);
+
   const tabs: { id: MainTab; label: string; icon: IconName }[] = [
     { id: "build", label: "Build", icon: "sparkles" },
     { id: "chat", label: "Chat", icon: "sparkles" },
@@ -202,6 +258,17 @@ export function AppShell() {
         collapsed={sidebarCollapsed}
         onCollapsedChange={setSidebarCollapsed}
         onOpenSettings={() => setSettingsOpen(true)}
+        hiddenConversationId={chatId}
+        activeProjectId={buildId}
+        onResetProject={(id) => void resetProject(id)}
+        onConversationDeleted={(id) => {
+          preview.clearConversation(id);
+          setSelectedElements((current) => {
+            const next = { ...current };
+            delete next[id];
+            return next;
+          });
+        }}
         onConversationSelected={(id) => {
           if (id === chatId) setTab("chat");
           else { setBuildId(id); window.localStorage.setItem("ponyx3.buildConversationId", id); setTab("build"); }
@@ -216,20 +283,10 @@ export function AppShell() {
           </div>
           <div className="ponyx3-top-actions">
             <button type="button" className="ob-icon-button" onClick={() => setSettingsOpen(true)} aria-label="Settings"><Icon name="settings" size={17} /></button>
-            <details className="ponyx3-project-actions" open={projectMenuOpen} onToggle={(event) => setProjectMenuOpen(event.currentTarget.open)}>
-              <summary className="ob-icon-button" aria-label="Project actions" title="Project actions"><Icon name="more" size={18} /></summary>
-              <div className="ponyx3-project-actions-menu">
-                <button type="button" className="is-danger" disabled={!buildConversation || !bootstrapped} onClick={() => void resetCurrentProject()}>
-                  <Icon name="refresh" size={16} />
-                  <span>Reset Project</span>
-                </button>
-              </div>
-            </details>
           </div>
         </header>
         <section className={`ponyx3-panel ponyx3-chat-panel ${tab === "build" ? "is-visible" : "is-hidden"}`}>
-          <ChatPanel isActive={tab === "build"} onConversationCreated={openBuildConversation} conversation={buildConversation ?? null} onOpenSettings={() => setSettingsOpen(true)} panelTitle="Build" buildMode selectedElement={buildId ? selectedElements[buildId] ?? null : null} elementPromptRequest={buildId && elementPromptRequest?.conversationId === buildId ? elementPromptRequest : null} onElementPromptRequestConsumed={() => setElementPromptRequest(null)} onSelectedElementClear={() => { if (buildId) setSelectedElements((current) => ({ ...current, [buildId]: null })); }} />
-          <label className="ponyx3-import-zip"><Icon name="plus" size={16} /><span>Import ZIP</span><input type="file" accept=".zip,application/zip" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void importZipFile(file, runtime.session, setBuildId, setTab, addAppLog); event.currentTarget.value = ""; }} /></label>
+          <ChatPanel isActive={tab === "build"} onConversationCreated={openBuildConversation} conversation={buildConversation ?? null} onOpenSettings={() => setSettingsOpen(true)} panelTitle="Build" buildMode composerAction={<label className="ponyx3-build-attach" aria-label="Import ZIP" title="Import ZIP"><Icon name="plus" size={19} /><input type="file" accept=".zip,application/zip" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void importZipFile(file, runtime.session, setBuildId, setTab, addAppLog); event.currentTarget.value = ""; }} /></label>} selectedElement={buildId ? selectedElements[buildId] ?? null : null} elementPromptRequest={buildId && elementPromptRequest?.conversationId === buildId ? elementPromptRequest : null} onElementPromptRequestConsumed={() => setElementPromptRequest(null)} onSelectedElementClear={() => { if (buildId) setSelectedElements((current) => ({ ...current, [buildId]: null })); }} />
         </section>
         <section className={`ponyx3-panel ponyx3-chat-panel ${tab === "chat" ? "is-visible" : "is-hidden"}`}>
           <ChatPanel isActive={tab === "chat"} conversation={chatConversation ?? null} onOpenSettings={() => setSettingsOpen(true)} panelTitle="Chat" chatOnly onSendToBuild={(idea) => void sendIdeaToBuild(idea)} />
@@ -237,11 +294,11 @@ export function AppShell() {
         <section className={`ponyx3-panel ponyx3-workspace-panel ${tab === "preview" ? "is-visible" : "is-hidden"}`}>
           <Suspense fallback={<div className="ob-center">Loading preview…</div>}>
             {buildConversation && hasWorkspace(buildConversation) ? (
-              <WorkspacePanel active initialMode="preview" initialShowConsole={openRuntimeConsole} conversation={buildConversation} onElementSelected={(selection) => setSelectedElements((current) => ({ ...current, [selection.conversationId]: selection }))} onElementPrompt={(request) => { setSelectedElements((current) => ({ ...current, [request.conversationId]: null })); setElementPromptRequest(request); }} />
+              <WorkspacePanel active initialMode="preview" initialShowConsole={openRuntimeConsole} onConsoleVisibilityChange={setOpenRuntimeConsole} conversation={buildConversation} onElementSelected={(selection) => setSelectedElements((current) => ({ ...current, [selection.conversationId]: selection }))} onElementPrompt={(request) => { setSelectedElements((current) => ({ ...current, [request.conversationId]: null })); setElementPromptRequest(request); }} />
             ) : <div className="ob-center"><h2>Belum ada project</h2><p>Mulai dari tab Build untuk membuat project pertamamu.</p></div>}
           </Suspense>
         </section>
-        <section className={`ponyx3-panel ponyx3-logs-panel ${tab === "logs" ? "is-visible" : "is-hidden"}`}><LogPanel conversation={buildConversation ?? null} preview={services?.preview} appLogs={appLogs} onClear={() => { setAppLogs([]); window.localStorage.removeItem("ponyx3.logs.v1"); }} /></section>
+        <section className={`ponyx3-panel ponyx3-logs-panel ${tab === "logs" ? "is-visible" : "is-hidden"}`}><LogPanel conversation={buildConversation ?? null} preview={preview} appLogs={appLogs} onClear={() => { setAppLogs([]); window.localStorage.removeItem("ponyx3.logs.v1"); }} /></section>
         <section className={`ponyx3-panel ponyx3-tools-panel ${tab === "tools" ? "is-visible" : "is-hidden"}`}>
           <ToolsQuickLinks
             hasProject={Boolean(buildConversation && hasWorkspace(buildConversation))}
@@ -251,16 +308,14 @@ export function AppShell() {
             onOpenConsole={() => { setOpenRuntimeConsole(true); setTab("preview"); }}
             onOpenLogs={() => setTab("logs")}
             onRepair={() => {
-              if (!buildId || !services) { setSettingsOpen(true); return; }
-              setTab("build");
-              addAppLog({ level: "info", source: "AI Repair", message: "Audit dan perbaikan project dimulai." });
-              const run = services.agent.isRunning(buildId)
-                ? services.agent.interruptAndRun.bind(services.agent)
-                : services.agent.run.bind(services.agent);
-              void run(buildId, [{ type: "text", text: "Audit project ini secara menyeluruh. Periksa struktur file, package.json, konfigurasi build, error TypeScript/JavaScript, dan penyebab Preview gagal. Jangan menghapus atau menulis ulang project secara keseluruhan. Perbaiki hanya masalah yang terbukti, pertahankan fitur dan desain yang ada, lalu laporkan file yang diubah serta hasil pemeriksaan." }]).then((result) => {
-                if (!result.ok) addAppLog({ level: "error", source: "AI Repair", message: result.error.message, detail: JSON.stringify(result.error) });
-                else addAppLog({ level: "info", source: "AI Repair", message: "Audit/perbaikan selesai. Periksa hasil dan Preview." });
-              }).catch((error: unknown) => addAppLog({ level: "error", source: "AI Repair", message: error instanceof Error ? error.message : String(error), detail: error instanceof Error ? error.stack : undefined }));
+              if (!buildId) return;
+              if (!services) {
+                setPendingRepairId(buildId);
+                setSettingsOpen(true);
+                addAppLog({ level: "info", source: "AI Repair", message: "Permintaan Repair menunggu konfigurasi API key di Settings." });
+                return;
+              }
+              void runAiRepair(buildId);
             }}
             onExport={() => { if (buildConversation) void new BrowserProjectArchive().download({ title: buildConversation.conversation.title, files: buildConversation.project.files }).catch((error: unknown) => addAppLog({ level: "error", source: "Export", message: error instanceof Error ? error.message : String(error) })); }}
             onImport={() => toolsImportInput.current?.click()}

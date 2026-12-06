@@ -82,6 +82,26 @@ export class IndexedDbStorageAdapter implements KeyValueStorage {
     });
   }
 
+  async compareAndSet(key: string, expected: string | null, value: string): Promise<boolean> {
+    const database = await this.database();
+    return new Promise<boolean>((resolve, reject) => {
+      const transaction = database.transaction(this.storeName, "readwrite");
+      const store = transaction.objectStore(this.storeName);
+      const request = store.get(key);
+      let matched = false;
+      request.onsuccess = () => {
+        const current = typeof request.result === "string" ? request.result : null;
+        if (current !== expected) return;
+        matched = true;
+        store.put(value, key);
+      };
+      request.onerror = () => reject(indexedDbError(request.error, "compare"));
+      transaction.oncomplete = () => resolve(matched);
+      transaction.onerror = () => reject(indexedDbError(transaction.error, "compare-and-set"));
+      transaction.onabort = () => reject(indexedDbError(transaction.error, "compare-and-set"));
+    });
+  }
+
   private database(): Promise<IDBDatabase> {
     if (this.databasePromise) return this.databasePromise;
     const opening = new Promise<IDBDatabase>((resolve, reject) => {
@@ -92,13 +112,27 @@ export class IndexedDbStorageAdapter implements KeyValueStorage {
           database.createObjectStore(this.storeName);
         }
       };
+      let blocked = false;
       request.onsuccess = () => {
         const database = request.result;
-        database.onversionchange = () => database.close();
+        // An open request can eventually succeed after firing "blocked".
+        // Do not leak that connection after the caller has already failed.
+        if (blocked) {
+          database.close();
+          return;
+        }
+        database.onversionchange = () => {
+          database.close();
+          // A closed connection must never be reused by later operations.
+          if (this.databasePromise === opening) this.databasePromise = null;
+        };
         resolve(database);
       };
       request.onerror = () => reject(indexedDbError(request.error, "open"));
-      request.onblocked = () => reject(new Error("IndexedDB open was blocked by another tab"));
+      request.onblocked = () => {
+        blocked = true;
+        reject(new Error("IndexedDB open was blocked by another tab"));
+      };
     });
     this.databasePromise = opening;
     void opening.catch(() => {

@@ -7,6 +7,7 @@ on:
       - feat/openrouter-free-model-presets
       - fix/preview-ready-handshake
       - feat/faster-openrouter-free-models
+      - feat/unified-chat-project-reset
 
 permissions:
   contents: read

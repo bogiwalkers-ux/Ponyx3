@@ -58,6 +58,9 @@ export class WebResearchAdapter implements WebResearchPort {
     urls: readonly string[],
     signal: AbortSignal,
   ): Promise<Result<{ pages: readonly WebPageResult[] }, ResearchError>> {
+    if (settings.engine === "disabled") {
+      return err({ code: "disabled", message: "Web reading is disabled" });
+    }
     const valid = validateUrls(urls);
     if (!valid.ok) return valid;
     if (settings.engine === "tavily") {

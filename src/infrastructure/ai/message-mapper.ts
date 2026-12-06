@@ -54,11 +54,9 @@ const PROVIDER_ATTACHMENT_CAPABILITIES: Readonly<
 export function mapDomainMessages(
   messages: readonly ConversationMessage[],
   providerType: AiProviderType,
-  systemPrompt?: string,
 ): ModelMessage[] {
   assertProviderSupportsAttachments(messages, providerType);
   const output: ModelMessage[] = [];
-  if (systemPrompt) output.push({ role: "system", content: systemPrompt });
 
   for (const message of messages) {
     if (message.role === "user") {

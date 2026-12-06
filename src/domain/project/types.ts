@@ -46,8 +46,13 @@ export type WorkspaceErrorCode =
   | "already-exists"
   | "not-a-file"
   | "empty-patches"
+  | "empty-search"
   | "patch-not-found"
-  | "recursive-move";
+  | "patch-ambiguous"
+  | "recursive-move"
+  | "file-too-large"
+  | "project-too-large"
+  | "too-many-files";
 
 export interface WorkspaceError {
   readonly code: WorkspaceErrorCode;

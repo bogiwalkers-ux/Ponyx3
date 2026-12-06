@@ -4,7 +4,7 @@ import { resolveLocalPreviewEntry } from "./detect-preview-template";
 import { buildLocalPreviewDocument, LocalPreviewUnavailableError, LocalPreviewUnsupportedError } from "./local-preview-document";
 import { instrumentPreviewSources, type RuntimeFiles } from "./source-instrumentation";
 import { instrumentPreviewDocument, usePreviewFrameEvents, type PreviewElementPromptLabels } from "./preview-document";
-import { PREVIEW_FILE_SYNC_DELAY_MS, PREVIEW_READY_TIMEOUT_MS } from "./preview-stability";
+import { canCommitPreviewDocument, PREVIEW_FILE_SYNC_DELAY_MS, PREVIEW_READY_TIMEOUT_MS } from "./preview-stability";
 
 export function LocalPreview({
   conversationId,
@@ -58,7 +58,8 @@ export function LocalPreview({
           return;
         }
         const html = await buildLocalPreviewDocument(instrumented.files, entry.code, entryPath);
-        if (!cancelled) setDocument({
+        if (cancelled || !canCommitPreviewDocument(coordinator.state(target)?.status)) return;
+        setDocument({
           revision,
           attempt,
           html: instrumentPreviewDocument(html, revision, elementPromptLabels, true),

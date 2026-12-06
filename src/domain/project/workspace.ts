@@ -15,6 +15,10 @@ import type {
 
 export type WorkspaceListener = (changeSet: FileChangeSet) => void;
 
+const MAX_WORKSPACE_FILE_BYTES = 24 * 1024 * 1024;
+const MAX_WORKSPACE_TOTAL_BYTES = 32 * 1024 * 1024;
+const MAX_WORKSPACE_FILES = 1_000;
+
 export class ProjectWorkspace {
   private files: Map<ProjectPath, string>;
   private directories: Set<ProjectPath>;
@@ -102,6 +106,9 @@ export class ProjectWorkspace {
       if (!result.ok) return result;
     }
 
+    const capacityError = this.validateCapacity(files);
+    if (capacityError) return err(capacityError);
+
     if (changes.length === 0) {
       return ok({
         previousRevision: this.currentRevision,
@@ -157,6 +164,10 @@ export class ProjectWorkspace {
     if (directories.has(path)) {
       return err(this.failure("already-exists", index, rawPath, `A directory already exists at ${rawPath}`));
     }
+    const fileAncestor = this.findFileAncestor(path, files);
+    if (fileAncestor) {
+      return err(this.failure("already-exists", index, rawPath, `Parent path is a file: ${fileAncestor}`));
+    }
     const previous = files.get(path);
     if (previous === content) return ok(undefined);
     files.set(path, content);
@@ -186,6 +197,9 @@ export class ProjectWorkspace {
     let content = original;
     for (let patchIndex = 0; patchIndex < patches.length; patchIndex += 1) {
       const patch = patches[patchIndex];
+      if (patch.search.length === 0) {
+        return err(this.failure("empty-search", index, rawPath, `Patch ${patchIndex + 1} must search for non-empty text`));
+      }
       const position = content.indexOf(patch.search);
       if (position < 0) {
         return err(
@@ -194,6 +208,16 @@ export class ProjectWorkspace {
             index,
             rawPath,
             `Patch ${patchIndex + 1} did not match ${rawPath}`,
+          ),
+        );
+      }
+      if (content.indexOf(patch.search, position + 1) >= 0) {
+        return err(
+          this.failure(
+            "patch-ambiguous",
+            index,
+            rawPath,
+            `Patch ${patchIndex + 1} matched multiple locations in ${rawPath}; use a more specific search string`,
           ),
         );
       }
@@ -217,6 +241,10 @@ export class ProjectWorkspace {
     const path = parsed.value;
     if (files.has(path)) {
       return err(this.failure("already-exists", index, rawPath, `A file already exists at ${rawPath}`));
+    }
+    const fileAncestor = this.findFileAncestor(path, files);
+    if (fileAncestor) {
+      return err(this.failure("already-exists", index, rawPath, `Parent path is a file: ${fileAncestor}`));
     }
     if (directories.has(path)) return ok(undefined);
     directories.add(path);
@@ -275,6 +303,10 @@ export class ProjectWorkspace {
     if (files.has(destination) || directories.has(destination)) {
       return err(this.failure("already-exists", index, rawDestination, `Destination already exists: ${rawDestination}`));
     }
+    const destinationFileAncestor = this.findFileAncestor(destination, files);
+    if (destinationFileAncestor) {
+      return err(this.failure("already-exists", index, rawDestination, `Destination parent is a file: ${destinationFileAncestor}`));
+    }
 
     const fileContent = files.get(source);
     if (fileContent !== undefined) {
@@ -306,6 +338,34 @@ export class ProjectWorkspace {
     this.addParentDirectories([destination], directories);
     changes.push({ type: "moved", path: source, destination, kind: "directory" });
     return ok(undefined);
+  }
+
+  private validateCapacity(files: Map<ProjectPath, string>): WorkspaceError | null {
+    if (files.size > MAX_WORKSPACE_FILES) {
+      return this.failure("too-many-files", 0, "", `A project can contain at most ${MAX_WORKSPACE_FILES} files`);
+    }
+    let totalBytes = 0;
+    const encoder = new TextEncoder();
+    for (const [path, content] of files) {
+      const bytes = encoder.encode(content).byteLength;
+      if (bytes > MAX_WORKSPACE_FILE_BYTES) {
+        return this.failure("file-too-large", 0, path, `File exceeds the 24 MiB limit: ${path}`);
+      }
+      totalBytes += bytes;
+      if (totalBytes > MAX_WORKSPACE_TOTAL_BYTES) {
+        return this.failure("project-too-large", 0, path, "Project exceeds the 32 MiB total file limit");
+      }
+    }
+    return null;
+  }
+
+  private findFileAncestor(path: ProjectPath, files: Map<ProjectPath, string>): ProjectPath | null {
+    let parent = parentPath(path);
+    while (parent) {
+      if (files.has(parent)) return parent;
+      parent = parentPath(parent);
+    }
+    return null;
   }
 
   private rebase(path: ProjectPath, source: ProjectPath, destination: ProjectPath): ProjectPath {

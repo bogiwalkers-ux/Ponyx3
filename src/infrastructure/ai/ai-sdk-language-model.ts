@@ -37,11 +37,8 @@ export class AiSdkLanguageModelAdapter implements LanguageModelPort {
     const tools = { ...localTools, ...(this.options.providerTools ?? {}) };
     const result = streamText({
       model: this.options.model,
-      messages: mapDomainMessages(
-        request.messages,
-        this.options.providerType,
-        request.systemPrompt ?? this.options.systemPrompt,
-      ),
+      system: request.systemPrompt ?? this.options.systemPrompt,
+      messages: mapDomainMessages(request.messages, this.options.providerType),
       tools,
       abortSignal: request.signal,
       maxRetries: 0,
@@ -69,19 +66,21 @@ export class AiSdkLanguageModelAdapter implements LanguageModelPort {
       } else if (part.type === "finish") {
         yield {
           type: "finish",
-          reason: finishReason(part.finishReason, localToolCalls),
+          reason: normalizeFinishReason(part.finishReason, localToolCalls),
         };
       }
     }
   }
 }
 
-function finishReason(
+export function normalizeFinishReason(
   reason: string,
   localToolCalls: number,
-): "stop" | "tool-calls" | "length" {
-  if (localToolCalls > 0) return "tool-calls";
-  return reason === "length" ? "length" : "stop";
+): "stop" | "tool-calls" | "length" | "error" {
+  if (reason === "length") return "length";
+  if (reason === "content-filter" || reason === "error" || reason === "other") return "error";
+  if (reason === "tool-calls" || localToolCalls > 0) return "tool-calls";
+  return reason === "stop" ? "stop" : "error";
 }
 
 function toJsonValue(input: unknown): JsonValue {

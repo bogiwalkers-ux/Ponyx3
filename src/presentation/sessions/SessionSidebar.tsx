@@ -4,6 +4,7 @@ import { ProjectArchiveImportError, readProjectArchive } from "@/infrastructure/
 import { useApplication } from "../runtime";
 import { interpolate, useT } from "../i18n";
 import { Icon } from "../icons";
+import { groupSidebarConversations } from "./session-sidebar-model";
 
 export function SessionSidebar({
   collapsed,
@@ -11,12 +12,20 @@ export function SessionSidebar({
   onOpenSettings,
   onConversationSelected,
   onConversationCreated,
+  hiddenConversationId,
+  activeProjectId,
+  onResetProject,
+  onConversationDeleted,
 }: {
   readonly collapsed: boolean;
   readonly onCollapsedChange: (collapsed: boolean) => void;
   readonly onOpenSettings: () => void;
   readonly onConversationSelected?: (id: ConversationId) => void;
   readonly onConversationCreated?: (id: ConversationId) => void;
+  readonly hiddenConversationId?: ConversationId | null;
+  readonly activeProjectId?: ConversationId | null;
+  readonly onResetProject?: (id: ConversationId) => void;
+  readonly onConversationDeleted?: (id: ConversationId) => void;
 }) {
   const { database, runtime } = useApplication();
   const t = useT();
@@ -25,9 +34,10 @@ export function SessionSidebar({
   const [importingProject, setImportingProject] = useState(false);
   const [projectImportError, setProjectImportError] = useState("");
   const [openMenuId, setOpenMenuId] = useState<ConversationId | null>(null);
-  const conversations = Object.values(database.conversations).sort(
-    (left, right) => right.conversation.updatedAt - left.conversation.updatedAt,
+  const { active: activeConversations, archived: archivedConversations } = groupSidebarConversations(
+    Object.values(database.conversations).filter(({ conversation }) => conversation.id !== hiddenConversationId),
   );
+  const conversations = [...activeConversations, ...archivedConversations];
 
   useEffect(() => {
     if (collapsed) setOpenMenuId(null);
@@ -75,8 +85,22 @@ export function SessionSidebar({
 
   const importLabel = importingProject ? t.sidebar.importingProject : t.sidebar.importProject;
   async function createNewConversation() {
-    const created = await runtime.session.createConversation();
-    if (created.ok) onConversationCreated?.(created.value);
+    try {
+      const created = await runtime.session.createConversation();
+      if (created.ok) onConversationCreated?.(created.value);
+      else window.alert(`Could not create project: ${created.error.message}`);
+    } catch (error) {
+      window.alert(`Could not create project: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  async function updateProject(id: ConversationId, update: Parameters<typeof runtime.session.updateConversation>[1]) {
+    try {
+      const result = await runtime.session.updateConversation(id, update);
+      if (!result.ok) window.alert(`Could not update project: ${result.error.message}`);
+    } catch (error) {
+      window.alert(`Could not update project: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
   const importInput = (
     <input
@@ -125,6 +149,92 @@ export function SessionSidebar({
     if (onConversationSelected) onConversationSelected(id);
     else void runtime.session.switchConversation(id);
   };
+  const renderConversation = ({ conversation }: (typeof conversations)[number]) => (
+    <div
+      className={`ob-session ${conversation.id === (activeProjectId ?? database.activeConversationId) ? "is-active" : ""}`}
+      key={conversation.id}
+    >
+      <button
+        className="ob-session-main"
+        onClick={() => select(conversation.id)}
+        title={conversation.title || t.sidebar.untitled}
+      >
+        <span className={`ob-pin ${conversation.pinned ? "is-on" : ""}`}>
+          <Icon name={conversation.pinned ? "pinFilled" : "pin"} size={11} />
+        </span>
+        <span>{conversation.title || t.sidebar.untitled}</span>
+      </button>
+      <details className="ob-session-menu" open={openMenuId === conversation.id}>
+        <summary
+          aria-label={t.sidebar.actions}
+          onClick={(event) => {
+            event.preventDefault();
+            setOpenMenuId((current) => current === conversation.id ? null : conversation.id);
+          }}
+        >
+          <Icon name="more" size={16} />
+        </summary>
+        <div className="ob-popover">
+          <button onClick={() => {
+            setOpenMenuId(null);
+            void rename(conversation.id, conversation.title, runtime.session, t.sidebar.titlePrompt);
+          }}>
+            <Icon name="pencil" size={15} />{t.sidebar.rename}
+          </button>
+          <button
+            onClick={() => {
+              setOpenMenuId(null);
+              void updateProject(conversation.id, {
+                pinned: !conversation.pinned,
+              });
+            }}
+          >
+            <Icon name={conversation.pinned ? "pin" : "pinFilled"} size={15} />
+            {conversation.pinned ? t.sidebar.unpin : t.sidebar.pin}
+          </button>
+          <button
+            onClick={() => {
+              setOpenMenuId(null);
+              void updateProject(conversation.id, {
+                archived: !conversation.archived,
+              });
+            }}
+          >
+            <Icon name="folder" size={15} />{conversation.archived ? t.sidebar.restore : t.sidebar.archive}
+          </button>
+          <button className="is-danger" onClick={() => {
+            setOpenMenuId(null);
+            onResetProject?.(conversation.id);
+          }}>
+            <Icon name="refresh" size={15} />Reset Project
+          </button>
+          <button onClick={() => {
+            setOpenMenuId(null);
+            void runtime.session.forkConversation(conversation.id).then((forked) => {
+              if (forked.ok) onConversationCreated?.(forked.value);
+              else window.alert(`Could not duplicate project: ${forked.error.message}`);
+            }).catch((error: unknown) => {
+              window.alert(`Could not duplicate project: ${error instanceof Error ? error.message : String(error)}`);
+            });
+          }}>
+            <Icon name="code" size={15} />{t.sidebar.fork}
+          </button>
+          <button className="is-danger" onClick={() => {
+            setOpenMenuId(null);
+            if (!window.confirm(t.sidebar.deleteConfirm)) return;
+            void runtime.session.deleteConversation(conversation.id).then((result) => {
+              if (result.ok) onConversationDeleted?.(conversation.id);
+              else window.alert(`Could not delete project: ${result.error.message}`);
+            }).catch((error: unknown) => {
+              window.alert(`Could not delete project: ${error instanceof Error ? error.message : String(error)}`);
+            });
+          }}>
+            <Icon name="trash" size={15} />{t.sidebar.delete}
+          </button>
+        </div>
+      </details>
+    </div>
+  );
   return (
     <aside className="ob-sidebar" ref={sidebarRef}>
       <header className="ob-sidebar-header">
@@ -154,77 +264,15 @@ export function SessionSidebar({
       </div>
       {importInput}
       <nav className="ob-session-list" aria-label={t.sidebar.conversations}>
-        {conversations.map(({ conversation }) => (
-          <div
-            className={`ob-session ${conversation.id === database.activeConversationId ? "is-active" : ""}`}
-            key={conversation.id}
-          >
-            <button
-              className="ob-session-main"
-              onClick={() => select(conversation.id)}
-              title={conversation.title || t.sidebar.untitled}
-            >
-              <span className={`ob-pin ${conversation.pinned ? "is-on" : ""}`}>
-                <Icon name={conversation.pinned ? "pinFilled" : "pin"} size={11} />
-              </span>
-              <span>{conversation.title || t.sidebar.untitled}</span>
-            </button>
-            <details className="ob-session-menu" open={openMenuId === conversation.id}>
-              <summary
-                aria-label={t.sidebar.actions}
-                onClick={(event) => {
-                  event.preventDefault();
-                  setOpenMenuId((current) => current === conversation.id ? null : conversation.id);
-                }}
-              >
-                <Icon name="more" size={16} />
-              </summary>
-              <div className="ob-popover">
-                <button onClick={() => {
-                  setOpenMenuId(null);
-                  void rename(conversation.id, conversation.title, runtime.session, t.sidebar.titlePrompt);
-                }}>
-                  <Icon name="pencil" size={15} />{t.sidebar.rename}
-                </button>
-                <button
-                  onClick={() => {
-                    setOpenMenuId(null);
-                    void runtime.session.updateConversation(conversation.id, {
-                      pinned: !conversation.pinned,
-                    });
-                  }}
-                >
-                  <Icon name={conversation.pinned ? "pin" : "pinFilled"} size={15} />
-                  {conversation.pinned ? t.sidebar.unpin : t.sidebar.pin}
-                </button>
-                <button
-                  onClick={() => {
-                    setOpenMenuId(null);
-                    void runtime.session.updateConversation(conversation.id, {
-                      archived: !conversation.archived,
-                    });
-                  }}
-                >
-                  <Icon name="folder" size={15} />{conversation.archived ? t.sidebar.restore : t.sidebar.archive}
-                </button>
-                <button onClick={() => {
-                  setOpenMenuId(null);
-                  void runtime.session.forkConversation(conversation.id).then((forked) => {
-                    if (forked.ok) onConversationCreated?.(forked.value);
-                  });
-                }}>
-                  <Icon name="code" size={15} />{t.sidebar.fork}
-                </button>
-                <button className="is-danger" onClick={() => {
-                  setOpenMenuId(null);
-                  void runtime.session.deleteConversation(conversation.id);
-                }}>
-                  <Icon name="trash" size={15} />{t.sidebar.delete}
-                </button>
-              </div>
-            </details>
-          </div>
-        ))}
+        {activeConversations.map(renderConversation)}
+        {archivedConversations.length > 0 ? (
+          <details className="ob-archived-projects">
+            <summary>{t.sidebar.archived} ({archivedConversations.length})</summary>
+            <div className="ob-archived-project-list">
+              {archivedConversations.map(renderConversation)}
+            </div>
+          </details>
+        ) : null}
       </nav>
       <footer className="ob-sidebar-footer">
         <button className="ob-secondary-button" onClick={onOpenSettings} aria-label={t.sidebar.settings} title={t.sidebar.settings}>
@@ -246,5 +294,11 @@ async function rename(
   titlePrompt: string,
 ) {
   const title = window.prompt(titlePrompt, current ?? "");
-  if (title?.trim()) await session.updateConversation(id, { title: title.trim() });
+  if (!title?.trim()) return;
+  try {
+    const result = await session.updateConversation(id, { title: title.trim() });
+    if (!result.ok) window.alert(`Could not rename project: ${result.error.message}`);
+  } catch (error) {
+    window.alert(`Could not rename project: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }

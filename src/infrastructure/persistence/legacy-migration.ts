@@ -30,7 +30,7 @@ export interface LegacyPayloads {
 }
 
 export interface MigrationError {
-  readonly code: "invalid-json" | "invalid-envelope" | "invalid-data" | "storage-error";
+  readonly code: "invalid-json" | "invalid-envelope" | "invalid-data" | "storage-error" | "conflict";
   readonly source: keyof LegacyPayloads;
   readonly message: string;
 }

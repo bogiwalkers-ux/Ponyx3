@@ -43,7 +43,7 @@ export function ChatMessage({
           />
         );
       })}
-      {message.role === "user" && plainText && onSendToBuild ? (
+      {message.role === "assistant" && plainText && onSendToBuild ? (
         <button type="button" className="ob-send-to-build" onClick={() => onSendToBuild(plainText)}>↗ Kirim ke Build</button>
       ) : null}
     </article>

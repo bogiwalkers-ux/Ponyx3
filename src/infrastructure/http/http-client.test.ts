@@ -55,6 +55,37 @@ describe("FetchHttpClient", () => {
     await expect(pending).resolves.toMatchObject({ ok: false, error: { code: "aborted" } });
   });
 
+  it("does not make a request when the caller signal is already aborted", async () => {
+    const fetcher = vi.fn(async () => new Response('{"ok":true}', { status: 200 }));
+    const controller = new AbortController();
+    controller.abort();
+    const result = await new FetchHttpClient(fetcher).json(
+      "https://example.test/data",
+      { signal: controller.signal },
+    );
+    expect(result).toMatchObject({ ok: false, error: { code: "aborted" } });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("keeps the timeout active while reading the response body", async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("{"));
+          init?.signal?.addEventListener("abort", () => {
+            controller.error(new DOMException("Aborted", "AbortError"));
+          });
+        },
+      }),
+      { status: 200 },
+    ));
+    const result = await new FetchHttpClient(fetcher).json(
+      "https://example.test/data",
+      { timeoutMs: 5 },
+    );
+    expect(result).toMatchObject({ ok: false, error: { code: "timeout" } });
+  });
+
   it("redacts credentials embedded in query parameters", () => {
     expect(
       redactSensitiveUrl("https://images.test/search?client_id=super-secret&query=cat"),

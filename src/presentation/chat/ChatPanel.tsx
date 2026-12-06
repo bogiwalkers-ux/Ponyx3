@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { PersistedConversation } from "@/infrastructure/persistence";
 import type { AgentRunState } from "@/domain/agent";
 import type { ConversationId, ToolMessage, UserContent } from "@/domain/conversation";
@@ -32,6 +32,7 @@ export function ChatPanel({
   onElementPromptRequestConsumed,
   onSendToBuild,
   panelTitle,
+  composerAction,
   chatOnly = false,
   buildMode = false,
   isActive = true,
@@ -45,6 +46,7 @@ export function ChatPanel({
   readonly onElementPromptRequestConsumed?: () => void;
   readonly onSendToBuild?: (text: string) => void;
   readonly panelTitle?: string;
+  readonly composerAction?: ReactNode;
   readonly chatOnly?: boolean;
   readonly buildMode?: boolean;
   readonly isActive?: boolean;
@@ -315,7 +317,7 @@ export function ChatPanel({
   }
 
   return (
-    <section className={`ob-chat ${chatOnly ? "is-chat-only" : ""} ${buildMode ? "is-build-mode" : ""}`}>
+    <section className={`ob-chat ${chatOnly ? "is-chat-only" : ""} ${buildMode ? "is-build-mode" : ""} ${composerAction ? "has-composer-action" : ""}`}>
       {draggingFiles ? (
         <div className="ob-chat-drop-overlay" role="status" aria-live="polite">
           <span><Icon name="image" size={28} /></span>
@@ -453,6 +455,7 @@ export function ChatPanel({
           </div>
         </div>
         <div className="ob-composer-input">
+          {composerAction ? <div className="ob-composer-action">{composerAction}</div> : null}
           <textarea
             ref={textareaRef}
             value={input}

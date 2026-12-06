@@ -22,6 +22,76 @@ describe("ProjectWorkspace", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it("rejects writing beneath a path that is already a file", () => {
+    const workspace = new ProjectWorkspace();
+    workspace.apply([{ type: "write-file", path: "src", content: "file" }]);
+
+    const result = workspace.apply([
+      { type: "write-file", path: "src/App.tsx", content: "app" },
+    ]);
+
+    expect(result).toMatchObject({ ok: false, error: { code: "already-exists" } });
+    expect(workspace.read("src")).toEqual({ ok: true, value: "file" });
+    expect(workspace.read("src/App.tsx").ok).toBe(false);
+    expect(workspace.revision).toBe(1);
+  });
+
+  it("rejects creating a directory beneath a path that is already a file", () => {
+    const workspace = new ProjectWorkspace();
+    workspace.apply([{ type: "write-file", path: "assets", content: "file" }]);
+
+    const result = workspace.apply([
+      { type: "create-directory", path: "assets/images" },
+    ]);
+
+    expect(result).toMatchObject({ ok: false, error: { code: "already-exists" } });
+    expect(workspace.snapshot().directories.has("assets/images" as never)).toBe(false);
+    expect(workspace.revision).toBe(1);
+  });
+
+  it("rejects moving a file beneath a path that is already a file", () => {
+    const workspace = new ProjectWorkspace();
+    workspace.apply([
+      { type: "write-file", path: "README.md", content: "readme" },
+      { type: "write-file", path: "assets", content: "file" },
+    ]);
+
+    const result = workspace.apply([
+      { type: "move", source: "README.md", destination: "assets/README.md" },
+    ]);
+
+    expect(result).toMatchObject({ ok: false, error: { code: "already-exists" } });
+    expect(workspace.read("README.md")).toEqual({ ok: true, value: "readme" });
+    expect(workspace.read("assets")).toEqual({ ok: true, value: "file" });
+    expect(workspace.revision).toBe(1);
+  });
+
+  it("rejects a patch search that matches more than one location", () => {
+    const workspace = new ProjectWorkspace();
+    workspace.apply([{ type: "write-file", path: "src/App.tsx", content: "const a = 1;\\nconst b = 1;" }]);
+
+    const result = workspace.apply([
+      { type: "patch-file", path: "src/App.tsx", patches: [{ search: "1", replace: "2" }] },
+    ]);
+
+    expect(result).toMatchObject({ ok: false, error: { code: "patch-ambiguous" } });
+    expect(workspace.read("src/App.tsx")).toEqual({ ok: true, value: "const a = 1;\\nconst b = 1;" });
+    expect(workspace.revision).toBe(1);
+  });
+
+  it("rejects an empty patch search without changing the file", () => {
+    const workspace = new ProjectWorkspace();
+    workspace.apply([{ type: "write-file", path: "src/App.tsx", content: "existing" }]);
+
+    const result = workspace.apply([
+      { type: "patch-file", path: "src/App.tsx", patches: [{ search: "", replace: "new" }] },
+    ]);
+
+    expect(result).toMatchObject({ ok: false, error: { code: "empty-search" } });
+    expect(workspace.read("src/App.tsx")).toEqual({ ok: true, value: "existing" });
+    expect(workspace.revision).toBe(1);
+  });
+
   it("rolls back the complete operation batch when a patch fails", () => {
     const workspace = new ProjectWorkspace();
     workspace.apply([{ type: "write-file", path: "src/App.tsx", content: "old" }]);
@@ -42,6 +112,42 @@ describe("ProjectWorkspace", () => {
     expect(workspace.read("src/created.ts").ok).toBe(false);
     expect(workspace.read("src/App.tsx")).toEqual({ ok: true, value: "old" });
     expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("rejects an oversized file without changing the workspace", () => {
+    const workspace = new ProjectWorkspace();
+    const result = workspace.apply([
+      { type: "write-file", path: "assets/huge.txt", content: "x".repeat(24 * 1024 * 1024 + 1) },
+    ]);
+    expect(result).toMatchObject({ ok: false, error: { code: "file-too-large" } });
+    expect(workspace.revision).toBe(0);
+    expect(workspace.snapshot().files.size).toBe(0);
+  });
+
+  it("rejects a project over 32 MiB atomically", () => {
+    const workspace = new ProjectWorkspace();
+    const content = "x".repeat(16 * 1024 * 1024);
+    const result = workspace.apply([
+      { type: "write-file", path: "assets/one.bin", content },
+      { type: "write-file", path: "assets/two.bin", content },
+      { type: "write-file", path: "assets/three.bin", content },
+    ]);
+    expect(result).toMatchObject({ ok: false, error: { code: "project-too-large" } });
+    expect(workspace.revision).toBe(0);
+    expect(workspace.snapshot().files.size).toBe(0);
+  });
+
+  it("rejects projects with more than 1,000 files atomically", () => {
+    const workspace = new ProjectWorkspace();
+    const operations = Array.from({ length: 1_001 }, (_, index) => ({
+      type: "write-file" as const,
+      path: `src/file-${index}.ts`,
+      content: "export {}",
+    }));
+    const result = workspace.apply(operations);
+    expect(result).toMatchObject({ ok: false, error: { code: "too-many-files" } });
+    expect(workspace.revision).toBe(0);
+    expect(workspace.snapshot().files.size).toBe(0);
   });
 
   it("keeps empty directories as directories instead of fake files", () => {

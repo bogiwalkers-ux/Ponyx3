@@ -7,7 +7,7 @@ import {
 import { hasBrowserPreviewEntry } from "@/domain/project";
 import { binaryAssetDataUrl, isBinaryAsset } from "@/infrastructure/project/read-project-archive";
 import type { PersistedConversation } from "@/infrastructure/persistence";
-import { PreviewCoordinator, type PreviewElementPromptRequest, type PreviewElementSelection, type PreviewRevisionState } from "@/application/preview";
+import type { PreviewElementPromptRequest, PreviewElementSelection, PreviewRevisionState } from "@/application/preview";
 import {
   enrichPreviewFilesForTemplate,
   findPackageJsonError,
@@ -84,16 +84,18 @@ export function WorkspacePanel({
   initialMode = "preview",
   toolsOnly = false,
   initialShowConsole = false,
+  onConsoleVisibilityChange,
 }: {
   readonly active: boolean;
   readonly conversation: PersistedConversation;
   readonly initialMode?: "preview" | "code";
   readonly toolsOnly?: boolean;
   readonly initialShowConsole?: boolean;
+  readonly onConsoleVisibilityChange?: (visible: boolean) => void;
   readonly onElementSelected?: (selection: PreviewElementSelection) => void;
   readonly onElementPrompt?: (request: PreviewElementPromptRequest) => void;
 }) {
-  const { runtime, services } = useApplication();
+  const { runtime, services, preview: sessionPreview } = useApplication();
   const t = useT();
   const theme = useResolvedTheme();
   const [mode, setMode] = useState<"preview" | "code">(initialMode);
@@ -108,7 +110,7 @@ export function WorkspacePanel({
   }, [initialMode]);
   const [device, setDevice] = useState<Device>("desktop");
   const [showConsole, setShowConsole] = useState(initialShowConsole);
-  useEffect(() => { if (initialShowConsole) setShowConsole(true); }, [initialShowConsole]);
+  useEffect(() => { setShowConsole(initialShowConsole); }, [initialShowConsole]);
   const [selectMode, setSelectMode] = useState(false);
   const [activeFile, setActiveFile] = useState(firstFile(conversation));
   const [expandedFolders, setExpandedFolders] = useState<ReadonlySet<string>>(() => new Set(["src"]));
@@ -117,8 +119,7 @@ export function WorkspacePanel({
   const [previewState, setPreviewState] = useState<PreviewRevisionState | null>(null);
   const [unsupportedLocalProject, setUnsupportedLocalProject] = useState<string | null>(null);
   // Preview is a local project capability; keep its coordinator available even when AI services are not configured.
-  const fallbackPreview = useMemo(() => new PreviewCoordinator(), []);
-  const preview = services?.preview ?? fallbackPreview;
+  const preview = sessionPreview;
   const conversationId = conversation.conversation.id;
   const agent = services?.agent;
   const subscribeToAgentActivity = useCallback(
@@ -193,7 +194,13 @@ export function WorkspacePanel({
     (path: string, content: string) => {
       void runtime.session.applyProjectOperations(conversation.conversation.id, [
         { type: "write-file", path, content },
-      ]);
+      ]).then((result) => {
+        if (!result.ok) {
+          window.alert(`Could not save ${path}. The editor still contains your changes, but they are not saved: ${result.error.message}`);
+        }
+      }).catch((error: unknown) => {
+        window.alert(`Could not save ${path}. The editor still contains your changes, but they are not saved: ${error instanceof Error ? error.message : String(error)}`);
+      });
     },
     [conversation.conversation.id, runtime.session],
   );
@@ -206,11 +213,16 @@ export function WorkspacePanel({
         ? { type: "write-file" as const, path, content: defaultFileContent(path) }
         : { type: "create-directory" as const, path };
       void runtime.session.applyProjectOperations(conversation.conversation.id, [operation]).then((result) => {
-        if (!result.ok) return;
+        if (!result.ok) {
+          window.alert(`Could not create ${path}: ${result.error.message}`);
+          return;
+        }
         if (type === "file") setActiveFile(path);
         if (type === "directory") {
           setExpandedFolders((current) => new Set(current).add(path));
         }
+      }).catch((error: unknown) => {
+        window.alert(`Could not create ${path}: ${error instanceof Error ? error.message : String(error)}`);
       });
     },
     [conversation.conversation.id, runtime.session],
@@ -220,7 +232,11 @@ export function WorkspacePanel({
       if (!window.confirm(t.workspace.deletePathConfirm)) return;
       void runtime.session.applyProjectOperations(conversation.conversation.id, [
         { type: "delete", path },
-      ]);
+      ]).then((result) => {
+        if (!result.ok) window.alert(`Could not delete ${path}: ${result.error.message}`);
+      }).catch((error: unknown) => {
+        window.alert(`Could not delete ${path}: ${error instanceof Error ? error.message : String(error)}`);
+      });
     },
     [conversation.conversation.id, runtime.session, t.workspace.deletePathConfirm],
   );
@@ -392,7 +408,7 @@ export function WorkspacePanel({
                 <button className="is-icon" onClick={retryPreview} aria-label={t.workspace.retry} title={t.workspace.retry}>
                   <Icon name="refresh" size={15} />
                 </button>
-                <button className={showConsole ? "is-icon is-active" : "is-icon"} onClick={() => setShowConsole((value) => !value)} aria-label={showConsole ? t.workspace.hideConsole : t.workspace.showConsole} title={showConsole ? t.workspace.hideConsole : t.workspace.showConsole}>
+                <button className={showConsole ? "is-icon is-active" : "is-icon"} onClick={() => { const next = !showConsole; setShowConsole(next); onConsoleVisibilityChange?.(next); }} aria-label={showConsole ? t.workspace.hideConsole : t.workspace.showConsole} title={showConsole ? t.workspace.hideConsole : t.workspace.showConsole}>
                   <Icon name="terminal" size={15} />
                 </button>
               </>

@@ -35,11 +35,13 @@ export interface CreateConversationOptions {
   readonly project?: Omit<ProjectTree, "revision">;
 }
 export type ApplicationListener = (database: AppDatabase) => void;
+export type PersistenceConflictListener = (message: string) => void;
 
 export class ApplicationSession {
   private database: AppDatabase;
   private readonly workspaces = new Map<ConversationId, ProjectWorkspace>();
   private readonly listeners = new Set<ApplicationListener>();
+  private readonly persistenceConflictListeners = new Set<PersistenceConflictListener>();
   private queue: Promise<void> = Promise.resolve();
   private memoryBook: MemoryBook;
 
@@ -60,6 +62,11 @@ export class ApplicationSession {
   subscribe(listener: ApplicationListener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  subscribePersistenceConflicts(listener: PersistenceConflictListener): () => void {
+    this.persistenceConflictListeners.add(listener);
+    return () => this.persistenceConflictListeners.delete(listener);
   }
 
   createConversation(
@@ -146,31 +153,50 @@ export class ApplicationSession {
   }
 
   resetConversation(id: ConversationId): Promise<Result<void, ApplicationError>> {
+    return this.resetConversations([id]);
+  }
+
+  /**
+   * Reset several conversations in one persistence commit. This keeps compound
+   * UI operations (Build + its private Chat) all-or-nothing if storage fails.
+   */
+  resetConversations(ids: readonly ConversationId[]): Promise<Result<void, ApplicationError>> {
     return this.enqueue(async () => {
-      const persisted = this.database.conversations[id];
-      if (!persisted) return this.notFound(id);
-      const { compressedContext: _removedContext, ...withoutCompressedContext } = persisted;
-      const reset: PersistedConversation = {
-        ...withoutCompressedContext,
-        conversation: {
-          ...persisted.conversation,
-          messages: [],
-          projectRevision: 0,
-          updatedAt: this.clock.now(),
-        },
-        project: {
-          revision: 0,
-          files: {},
-          directories: [],
-          initialized: false,
-        },
-      };
+      const uniqueIds = [...new Set(ids)];
+      if (uniqueIds.length === 0) return ok(undefined);
+      const nextConversations = { ...this.database.conversations };
+      for (const id of uniqueIds) {
+        const persisted = nextConversations[id];
+        if (!persisted) return this.notFound(id);
+        const { compressedContext: _removedContext, ...withoutCompressedContext } = persisted;
+        nextConversations[id] = {
+          ...withoutCompressedContext,
+          conversation: {
+            ...persisted.conversation,
+            messages: [],
+            projectRevision: 0,
+            updatedAt: this.clock.now(),
+          },
+          project: {
+            revision: 0,
+            files: {},
+            directories: [],
+            initialized: false,
+          },
+        };
+      }
       const committed = await this.commit({
         ...this.database,
-        conversations: { ...this.database.conversations, [id]: reset },
-        snapshots: { ...this.database.snapshots, [id]: [] },
+        conversations: nextConversations,
+        snapshots: Object.fromEntries(
+          Object.entries(this.database.snapshots).map(([id, snapshots]) =>
+            uniqueIds.includes(id as ConversationId) ? [id, []] : [id, snapshots],
+          ),
+        ),
       });
-      if (committed.ok) this.workspaces.delete(id);
+      if (committed.ok) {
+        for (const id of uniqueIds) this.workspaces.delete(id);
+      }
       return committed;
     });
   }
@@ -182,9 +208,12 @@ export class ApplicationSession {
       const { [id]: _removedSnapshots, ...snapshots } = this.database.snapshots;
       const nextActive =
         this.database.activeConversationId === id
-          ? (Object.values(conversations).sort(
-              (left, right) => right.conversation.updatedAt - left.conversation.updatedAt,
-            )[0]?.conversation.id ?? null)
+          ? (Object.values(conversations)
+              .filter(({ conversation }) => !conversation.archived)
+              .sort((left, right) =>
+                Number(right.conversation.pinned) - Number(left.conversation.pinned)
+                || right.conversation.updatedAt - left.conversation.updatedAt,
+              )[0]?.conversation.id ?? null)
           : this.database.activeConversationId;
       const result = await this.commit({
         ...this.database,
@@ -440,6 +469,9 @@ export class ApplicationSession {
   private async commit(next: AppDatabase): Promise<Result<void, ApplicationError>> {
     const saved = await this.repository.save(next);
     if (!saved.ok) {
+      if (saved.error.code === "conflict") {
+        for (const listener of this.persistenceConflictListeners) listener(saved.error.message);
+      }
       return err({ code: "persistence-error", message: saved.error.message });
     }
     this.database = next;

@@ -24,6 +24,10 @@ class ScriptedModel implements LanguageModelPort {
 }
 
 describe("AgentRunController", () => {
+  it("uses a five-minute deadline for each individual action", () => {
+    expect(ACTION_TIMEOUT_MS).toBe(5 * 60 * 1000);
+  });
+
   it("gives every tool action its own five-minute deadline", async () => {
     vi.useFakeTimers();
     try {
@@ -37,9 +41,9 @@ describe("AgentRunController", () => {
         [{ type: "text-delta", delta: "Completed both actions" }, { type: "finish", reason: "stop" }],
       ]);
       const slowTool: AgentTool = {
-        definition: { name: "slow", description: "Takes four minutes per action", inputSchema: {} },
+        definition: { name: "slow", description: "Takes two minutes per action", inputSchema: {} },
         execute: vi.fn(() => new Promise<ToolExecutionResult>((resolve) => {
-          setTimeout(() => resolve({ ok: true, value: "done" }), 240_000);
+          setTimeout(() => resolve({ ok: true, value: "done" }), 120_000);
         })),
       };
       const controller = new AgentRunController(
@@ -47,8 +51,8 @@ describe("AgentRunController", () => {
       );
 
       const run = controller.run([]);
-      await vi.advanceTimersByTimeAsync(240_000);
-      await vi.advanceTimersByTimeAsync(240_000);
+      await vi.advanceTimersByTimeAsync(120_000);
+      await vi.advanceTimersByTimeAsync(120_000);
       const result = await run;
 
       expect(slowTool.execute).toHaveBeenCalledTimes(2);
@@ -197,6 +201,126 @@ describe("AgentRunController", () => {
     expect(new Set(result.messages.map((message) => message.id)).size).toBe(result.messages.length);
   });
 
+  it("fails instead of reporting success when the provider ends without a finish event", async () => {
+    const model = new ScriptedModel([[
+      { type: "text-delta", delta: "Partial answer before stream ended" },
+    ]]);
+    const controller = new AgentRunController(
+      model,
+      new ToolRegistry(),
+      new SequentialIdGenerator(),
+      new FixedClock(100),
+    );
+    const persistedMessages: unknown[] = [];
+
+    const result = await controller.run([], {
+      onMessage: (message) => persistedMessages.push(message),
+    });
+
+    expect(result.state).toMatchObject({
+      status: "failed",
+      error: {
+        code: "agent-run-failed",
+        message: "The AI provider ended the response without a finish event.",
+      },
+    });
+    expect(result.messages[0]).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "Partial answer before stream ended" }],
+    });
+    expect(persistedMessages).toEqual(result.messages);
+  });
+
+  it("preserves partial assistant output when the provider stream throws", async () => {
+    const model: LanguageModelPort = {
+      async *stream() {
+        yield { type: "text-delta" as const, delta: "The provider started an answer" };
+        throw new Error("connection reset");
+      },
+    };
+    const controller = new AgentRunController(
+      model,
+      new ToolRegistry(),
+      new SequentialIdGenerator(),
+      new FixedClock(100),
+    );
+    const persistedMessages: unknown[] = [];
+
+    const result = await controller.run([], {
+      onMessage: (message) => persistedMessages.push(message),
+    });
+
+    expect(result.state).toMatchObject({
+      status: "failed",
+      error: { message: "connection reset" },
+    });
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0]).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "The provider started an answer" }],
+    });
+    expect(persistedMessages).toEqual(result.messages);
+  });
+
+  it("fails instead of reporting success when the provider reaches its token limit", async () => {
+    const model = new ScriptedModel([[
+      { type: "text-delta", delta: "The page has been partially" },
+      { type: "finish", reason: "length" },
+    ]]);
+    const controller = new AgentRunController(
+      model,
+      new ToolRegistry(),
+      new SequentialIdGenerator(),
+      new FixedClock(100),
+    );
+    const persistedMessages: unknown[] = [];
+
+    const result = await controller.run([], {
+      onMessage: (message) => persistedMessages.push(message),
+    });
+
+    expect(result.state).toMatchObject({
+      status: "failed",
+      error: {
+        code: "agent-run-failed",
+        message: "The AI provider reached its response token limit before finishing. Continue with a shorter request.",
+      },
+    });
+    expect(result.messages.at(-1)).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "The page has been partially" }],
+    });
+    expect(persistedMessages).toHaveLength(1);
+  });
+
+  it("fails and preserves partial output when the provider filters a response", async () => {
+    const model = new ScriptedModel([[
+      { type: "text-delta", delta: "Partial response" },
+      { type: "finish", reason: "error" },
+    ]]);
+    const controller = new AgentRunController(
+      model,
+      new ToolRegistry(),
+      new SequentialIdGenerator(),
+      new FixedClock(100),
+    );
+    const persisted: unknown[] = [];
+    const result = await controller.run([], { onMessage: (message) => persisted.push(message) });
+
+    expect(result.state).toMatchObject({
+      status: "failed",
+      error: {
+        code: "agent-run-failed",
+        message: "The AI provider stopped the response before completion.",
+      },
+    });
+    expect(result.messages.at(-1)).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "Partial response" }],
+    });
+    expect(persisted).toHaveLength(1);
+  });
+
   it("returns structured errors for unregistered tools", async () => {
     const ids = new SequentialIdGenerator();
     const callId = ids.next("tool-call") as ToolCallId;
@@ -277,7 +401,7 @@ describe("AgentRunController", () => {
         { type: "finish", reason: "tool-calls" },
       ],
       [{ type: "finish", reason: "stop" }],
-      [{ type: "text-delta", delta: "Saved the page. Preview verification was unavailable." }],
+      [{ type: "text-delta", delta: "Saved the page. Preview verification was unavailable." }, { type: "finish", reason: "stop" }],
     ]);
     const writeFile = vi.fn(async () => ({ ok: true as const, value: { revision: 2 } }));
     const checkConsole = vi.fn(async () => ({
@@ -357,6 +481,68 @@ describe("AgentRunController", () => {
     expect(result.messages.at(-1)).toMatchObject({
       role: "assistant",
       content: [{ type: "text", text: "Ready" }],
+    });
+  });
+
+  it("adds a browser entry when the forced console check reports none", async () => {
+    const ids = new SequentialIdGenerator();
+    const initialWriteId = ids.next("tool-call");
+    const entryWriteId = ids.next("tool-call");
+    const model = new ScriptedModel([
+      [
+        { type: "tool-call", callId: initialWriteId, toolName: "write_file", input: { path: "src/App.tsx", content: "export default function App(){return null}" } },
+        { type: "finish", reason: "tool-calls" },
+      ],
+      [
+        { type: "text-delta", delta: "The app files are ready." },
+        { type: "finish", reason: "stop" },
+      ],
+      [
+        { type: "tool-call", callId: entryWriteId, toolName: "write_file", input: { path: "index.html", content: "<div id=\"root\"></div>" } },
+        { type: "finish", reason: "tool-calls" },
+      ],
+      [
+        { type: "text-delta", delta: "Added the browser entry." },
+        { type: "finish", reason: "stop" },
+      ],
+      [
+        { type: "text-delta", delta: "Preview is ready." },
+        { type: "finish", reason: "stop" },
+      ],
+    ]);
+    const writes: unknown[] = [];
+    const writeTool: AgentTool = {
+      definition: { name: "write_file", description: "Write", inputSchema: {} },
+      execute: vi.fn(async (input) => {
+        writes.push(input);
+        return { ok: true as const, value: { revision: writes.length + 1, changes: [] } };
+      }),
+    };
+    let consoleChecks = 0;
+    const consoleTool: AgentTool = {
+      definition: { name: "get_console_logs", description: "Console", inputSchema: {} },
+      execute: vi.fn(async () => {
+        consoleChecks += 1;
+        return consoleChecks === 1
+          ? { ok: false as const, error: { code: "preview.no-entry", message: "No browser entry page exists." } }
+          : { ok: true as const, value: { revision: 3, status: "ready", logs: [] } };
+      }),
+    };
+    const controller = new AgentRunController(
+      model,
+      new ToolRegistry([writeTool, consoleTool]),
+      ids,
+      new FixedClock(100),
+    );
+    const result = await controller.run([]);
+
+    expect(consoleTool.execute).toHaveBeenCalledTimes(2);
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toMatchObject({ path: "index.html" });
+    expect(result.state.status).toBe("completed");
+    expect(result.messages.at(-1)).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "Preview is ready." }],
     });
   });
 

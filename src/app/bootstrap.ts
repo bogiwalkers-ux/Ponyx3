@@ -70,8 +70,19 @@ async function runBootstrap(
       );
     }
     const repository = new AppDatabaseRepository(stores.target);
+    const persisted = await repository.load();
+    if (!persisted.ok) {
+      throw new ApplicationBootstrapError(
+        persisted.error.code,
+        persisted.error.source,
+        persisted.error.message,
+      );
+    }
+    // Read the authoritative snapshot after migration and seed the repository's
+    // compare-and-set baseline before any session command can write.
+    const database = persisted.value ?? result.value.database;
     return {
-      session: new ApplicationSession(result.value.database, repository, ids, clock),
+      session: new ApplicationSession(database, repository, ids, clock),
       repository,
       migrated: result.value.migrated,
       ids,

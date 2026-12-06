@@ -79,7 +79,20 @@ export class DatabaseMigrationService {
   private async persistVerified(serialized: string): Promise<Result<void, MigrationError>> {
     // IndexedDB commits a single key atomically, so a second full-size staging
     // value is unnecessary and would temporarily double storage usage.
-    await this.target.set(DATABASE_STORAGE_KEY, serialized);
+    if (this.target.compareAndSet) {
+      const created = await this.target.compareAndSet(DATABASE_STORAGE_KEY, null, serialized);
+      if (!created) {
+        const winner = await this.target.get(DATABASE_STORAGE_KEY);
+        if (winner !== null && parseCurrentDatabase(winner).ok) return ok(undefined);
+        return err({
+          code: "invalid-data",
+          source: "conversations",
+          message: "A concurrent database migration did not produce a valid database",
+        });
+      }
+    } else {
+      await this.target.set(DATABASE_STORAGE_KEY, serialized);
+    }
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const committed = await this.target.get(DATABASE_STORAGE_KEY);
       if (committed === serialized && parseCurrentDatabase(committed).ok) return ok(undefined);
@@ -124,6 +137,59 @@ export function parseCurrentDatabase(raw: string): Result<AppDatabase, Migration
       message: "Current database has an unsupported schema version",
     });
   }
+  if (!isCurrentDatabaseShape(value)) {
+    return err({
+      code: "invalid-data",
+      source: "conversations",
+      message: "Current database has an invalid or incomplete structure",
+    });
+  }
   const database = value as AppDatabase;
   return ok({ ...database, settings: normalizeSettings(database.settings) });
+}
+
+
+function isCurrentDatabaseShape(value: unknown): value is AppDatabase {
+  if (!isRecord(value)) return false;
+  if (
+    typeof value.migratedAt !== "number" ||
+    !Number.isFinite(value.migratedAt) ||
+    !(value.activeConversationId === null || typeof value.activeConversationId === "string") ||
+    !isRecord(value.settings) ||
+    !isRecord(value.conversations) ||
+    !isRecord(value.snapshots) ||
+    !Array.isArray(value.memories)
+  ) return false;
+
+  for (const [id, persisted] of Object.entries(value.conversations)) {
+    if (!isRecord(persisted) || !isRecord(persisted.conversation) || !isRecord(persisted.project)) return false;
+    const conversation = persisted.conversation;
+    const project = persisted.project;
+    if (
+      conversation.id !== id ||
+      !Array.isArray(conversation.messages) ||
+      typeof conversation.projectRevision !== "number" ||
+      !Number.isFinite(conversation.projectRevision) ||
+      typeof conversation.template !== "string" ||
+      typeof project.revision !== "number" ||
+      !Number.isFinite(project.revision) ||
+      !isStringRecord(project.files) ||
+      !Array.isArray(project.directories) ||
+      !project.directories.every((path) => typeof path === "string") ||
+      typeof project.initialized !== "boolean"
+    ) return false;
+  }
+
+  for (const [id, snapshots] of Object.entries(value.snapshots)) {
+    if (!Array.isArray(snapshots) || !id) return false;
+  }
+  return value.activeConversationId === null || value.activeConversationId in value.conversations;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return isRecord(value) && Object.values(value).every((entry) => typeof entry === "string");
 }

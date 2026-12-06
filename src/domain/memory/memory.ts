@@ -82,12 +82,12 @@ export class MemoryBook {
   }
 
   apply(operations: readonly MemoryOperation[]): Result<readonly MemoryItem[], MemoryError> {
-    if (!this.enabled) {
-      return err({ code: "disabled", operationIndex: 0, message: "Long-term memory is disabled" });
-    }
     const draft = [...this.items];
     for (let index = 0; index < operations.length; index += 1) {
       const operation = operations[index];
+      if (!this.enabled && operation.type !== "delete") {
+        return err({ code: "disabled", operationIndex: index, message: "Long-term memory is disabled" });
+      }
       if (operation.type === "delete") {
         const itemIndex = draft.findIndex((item) => item.id === operation.id);
         if (itemIndex < 0) return this.failure("not-found", index, `Memory not found: ${operation.id}`);
@@ -129,7 +129,7 @@ export class MemoryBook {
     return [
       "<memory>",
       "Known user preferences and long-term context:",
-      ...this.items.map((item) => `- [${item.id}] [${item.category}] ${item.content}`),
+      ...this.items.map((item) => `- [${item.id}] [${item.category}] ${escapePromptData(item.content)}`),
       "</memory>",
     ].join("\n");
   }
@@ -152,4 +152,9 @@ export class MemoryBook {
   ): Result<never, MemoryError> {
     return err({ code, operationIndex, message });
   }
+}
+
+
+function escapePromptData(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }

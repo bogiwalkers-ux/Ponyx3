@@ -59,6 +59,7 @@
     <div id="root"></div>
     <script>
       (() => {
+        const root = document.getElementById("root");
         const show = (title, detail) => {
           let panel = document.getElementById("ponyx3-startup-diagnostic");
           if (!panel) {
@@ -67,21 +68,33 @@
             panel.style.cssText = "position:fixed;inset:12px;z-index:2147483647;overflow:auto;margin:0;padding:16px;border:1px solid #ef4444;border-radius:12px;background:#09090b;color:#fca5a5;font:13px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere";
             document.body.appendChild(panel);
           }
-          panel.textContent = title + "\\n\\n" + String(detail || "No additional details").slice(0, 5000);
+          panel.dataset.kind = title;
+          panel.textContent = title + "\n\n" + String(detail || "No additional details").slice(0, 5000);
         };
+
+        // A slow module graph or browser storage bootstrap can take longer on
+        // mobile networks. Remove only a timeout warning if React later renders.
+        const observer = new MutationObserver(() => {
+          if (root && root.innerText.trim()) {
+            const panel = document.getElementById("ponyx3-startup-diagnostic");
+            if (panel?.dataset.kind === "PONYX3 STARTUP TIMEOUT") panel.remove();
+            observer.disconnect();
+          }
+        });
+        if (root) observer.observe(root, { childList: true, subtree: true, characterData: true });
+
         window.addEventListener("error", (event) => {
-          show("PONYX3 STARTUP ERROR", event.message + (event.filename ? "\\n" + event.filename + ":" + event.lineno + ":" + event.colno : ""));
+          show("PONYX3 STARTUP ERROR", event.message + (event.filename ? "\n" + event.filename + ":" + event.lineno + ":" + event.colno : ""));
         });
         window.addEventListener("unhandledrejection", (event) => {
           const reason = event.reason;
           show("PONYX3 UNHANDLED PROMISE", reason && (reason.stack || reason.message) || String(reason));
         });
         window.setTimeout(() => {
-          const root = document.getElementById("root");
           if (root && !root.innerText.trim() && !document.getElementById("ponyx3-startup-diagnostic")) {
-            show("PONYX3 STARTUP TIMEOUT", "The app did not render visible content after 12 seconds. Root child count: " + root.childElementCount + ". Check module loading, IndexedDB bootstrap, and browser runtime errors.");
+            show("PONYX3 STARTUP TIMEOUT", "The app did not render visible content after 30 seconds. Root child count: " + root.childElementCount + ". Check module loading, IndexedDB bootstrap, and browser runtime errors.");
           }
-        }, 12000);
+        }, 30000);
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

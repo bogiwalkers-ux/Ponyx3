@@ -30,6 +30,12 @@ export function parseProjectPath(input: string): Result<ProjectPath, PathError> 
     if (segment === "..") {
       return pathError("traversal", input, "Project path must not traverse above the root");
     }
+    if (/[<>:"|?*\u0000-\u001f\u007f]/.test(segment) || /[. ]$/.test(segment)) {
+      return pathError("invalid-character", input, "Project path contains characters that are not portable across filesystems");
+    }
+    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i.test(segment)) {
+      return pathError("invalid-character", input, "Project path contains a reserved filesystem name");
+    }
     segments.push(segment);
   }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FixedClock } from "@/shared/clock";
 import { SequentialIdGenerator } from "@/shared/id";
-import { DatabaseMigrationService } from "./migration-service";
+import { DatabaseMigrationService, parseCurrentDatabase } from "./migration-service";
 import { CURRENT_DATABASE_VERSION, DATABASE_STORAGE_KEY, createEmptyDatabase } from "./schema";
 import { InMemoryKeyValueStorage } from "./storage";
 
@@ -21,6 +21,30 @@ function sources(
 }
 
 describe("DatabaseMigrationService", () => {
+  it("rejects malformed persisted project data before it can be restored", () => {
+    const malformed = {
+      ...createEmptyDatabase(1),
+      conversations: {
+        broken: {
+          conversation: { id: "broken", messages: [], projectRevision: 0, template: "vite-react-ts" },
+          project: { revision: 0, files: { "src/App.tsx": 42 }, directories: [], initialized: true },
+        },
+      },
+    };
+    expect(parseCurrentDatabase(JSON.stringify(malformed))).toMatchObject({
+      ok: false,
+      error: { code: "invalid-data", message: "Current database has an invalid or incomplete structure" },
+    });
+  });
+
+  it("rejects an active conversation id that does not exist", () => {
+    const malformed = { ...createEmptyDatabase(1), activeConversationId: "missing" };
+    expect(parseCurrentDatabase(JSON.stringify(malformed))).toMatchObject({
+      ok: false,
+      error: { code: "invalid-data" },
+    });
+  });
+
   it("verifies and commits a migration without deleting legacy multi-store data", async () => {
     const legacyConversations = new InMemoryKeyValueStorage({
       [LEGACY_CONVERSATIONS_KEY]: JSON.stringify({

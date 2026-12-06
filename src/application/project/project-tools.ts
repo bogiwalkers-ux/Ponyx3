@@ -10,6 +10,8 @@ import type { Result } from "@/shared/result";
 import type { AgentTool, ToolExecutionResult } from "../ports/agent-tool";
 
 type JsonObject = { readonly [key: string]: JsonValue };
+const MAX_SEARCH_PATTERN_LENGTH = 256;
+const MAX_SEARCH_MATCHES = 200;
 
 export interface ProjectToolPort {
   snapshot(): Promise<ProjectTree>;
@@ -74,6 +76,10 @@ function searchFilesTool(workspace: ProjectToolPort): AgentTool {
     async execute(input) {
       const pattern = stringField(input, "pattern");
       if (!pattern.ok) return pattern;
+      if (!pattern.value.trim()) return invalidInput("pattern must not be empty");
+      if (pattern.value.length > MAX_SEARCH_PATTERN_LENGTH) {
+        return invalidInput(`pattern must be at most ${MAX_SEARCH_PATTERN_LENGTH} characters`);
+      }
       let expression: RegExp;
       try {
         expression = new RegExp(pattern.value, "g");
@@ -82,16 +88,21 @@ function searchFilesTool(workspace: ProjectToolPort): AgentTool {
       }
       const tree = await workspace.snapshot();
       const matches: { path: string; line: number; text: string }[] = [];
+      let truncated = false;
       for (const [path, content] of tree.files) {
         const lines = content.split("\n");
         for (let index = 0; index < lines.length; index += 1) {
           expression.lastIndex = 0;
-          if (expression.test(lines[index])) {
-            matches.push({ path, line: index + 1, text: lines[index].trim() });
+          if (!expression.test(lines[index])) continue;
+          if (matches.length === MAX_SEARCH_MATCHES) {
+            truncated = true;
+            break;
           }
+          matches.push({ path, line: index + 1, text: lines[index].trim().slice(0, 500) });
         }
+        if (truncated) break;
       }
-      return success({ revision: tree.revision, matches });
+      return success({ revision: tree.revision, matches, truncated });
     },
   };
 }
@@ -111,10 +122,14 @@ function manageDependenciesTool(workspace: ProjectToolPort): AgentTool {
     async execute(input) {
       const packageJson = stringField(input, "package_json");
       if (!packageJson.ok) return packageJson;
+      let parsedPackage: unknown;
       try {
-        JSON.parse(packageJson.value);
+        parsedPackage = JSON.parse(packageJson.value);
       } catch {
         return invalidInput("package_json must contain valid JSON");
+      }
+      if (typeof parsedPackage !== "object" || parsedPackage === null || Array.isArray(parsedPackage)) {
+        return invalidInput("package_json must be a JSON object representing an npm package manifest");
       }
       const result = await workspace.apply([
         { type: "write-file", path: "package.json", content: packageJson.value },

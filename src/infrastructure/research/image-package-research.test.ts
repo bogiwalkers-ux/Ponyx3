@@ -6,6 +6,18 @@ import { ImageResearchAdapter } from "./image-research";
 import { PackageResearchAdapter } from "./package-research";
 
 describe("image and npm research adapters", () => {
+  it("does not call image providers when asset search is disabled", async () => {
+    const fetcher = vi.fn();
+    const adapter = new ImageResearchAdapter(new FetchHttpClient(fetcher));
+    const result = await adapter.search(
+      DEFAULT_SETTINGS.assetSearch,
+      { query: "mountain" },
+      new AbortController().signal,
+    );
+    expect(result).toMatchObject({ ok: false, error: { code: "disabled" } });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("maps Unsplash images and keeps credentials out of result data", async () => {
     const fetcher = vi.fn(async () =>
       new Response(
@@ -121,6 +133,36 @@ describe("image and npm research adapters", () => {
     clock.set(1_101);
     await adapter.search("query", 5, signal);
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects dot-segment and non-lowercase npm names without requests", async () => {
+    const fetcher = vi.fn();
+    const adapter = new PackageResearchAdapter(
+      new FetchHttpClient(fetcher),
+      new FixedClock(100),
+    );
+    for (const name of ["..", ".", "@scope/..", "Uppercase", "../secret"]) {
+      expect(await adapter.detail(name, new AbortController().signal))
+        .toMatchObject({ ok: false, error: { code: "invalid-input" } });
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("bounds the npm response cache with least-recently-used eviction", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ results: [] })));
+    const adapter = new PackageResearchAdapter(
+      new FetchHttpClient(fetcher),
+      new FixedClock(100),
+      1_000,
+      2,
+    );
+    const signal = new AbortController().signal;
+    await adapter.search("one", 5, signal);
+    await adapter.search("two", 5, signal);
+    await adapter.search("one", 5, signal);
+    await adapter.search("three", 5, signal);
+    await adapter.search("two", 5, signal);
+    expect(fetcher).toHaveBeenCalledTimes(4);
   });
 
   it("rejects malformed npm names without a request", async () => {

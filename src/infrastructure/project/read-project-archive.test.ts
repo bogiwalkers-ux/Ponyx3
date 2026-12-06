@@ -8,7 +8,7 @@ import { binaryAssetDataUrl, isBinaryAsset, readProjectArchive } from "./read-pr
 import type { ProjectPath } from "@/domain/project";
 
 async function zipFile(zip: JSZip, name = "原作品.zip"): Promise<File> {
-  return new File([await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" })], name);
+  return new File([await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE", platform: "UNIX" })], name);
 }
 
 describe("importing a project archive", () => {
@@ -68,6 +68,42 @@ describe("importing a project archive", () => {
     expect(image).toBeTruthy();
     expect(isBinaryAsset(image!)).toBe(true);
     expect(binaryAssetDataUrl(image!)).toBe("data:image/png;base64,AP8=");
+  });
+
+  it("rejects symbolic links and file-directory collisions", async () => {
+    const symlink = new JSZip().file("shortcut.ts", "target.ts", { unixPermissions: 0o120777 });
+    await expect(readProjectArchive(await zipFile(symlink))).rejects.toMatchObject({
+      code: "invalidPath",
+      path: "shortcut.ts",
+    });
+
+    const collision = new JSZip()
+      .file("src", "this is a file", { createFolders: false })
+      .file("src/App.tsx", "nested file", { createFolders: false });
+    await expect(readProjectArchive(await zipFile(collision))).rejects.toMatchObject({
+      code: "invalidPath",
+      path: "src",
+    });
+  });
+
+  it("rejects archives with more than the supported number of entries", async () => {
+    const zip = new JSZip();
+    for (let index = 0; index < 1_001; index += 1) {
+      zip.file(`files/file-${index}.txt`, "x");
+    }
+    await expect(readProjectArchive(await zipFile(zip))).rejects.toMatchObject({
+      code: "tooLarge",
+    });
+  });
+
+  it("counts ignored dependency entries toward the ZIP entry limit", async () => {
+    const zip = new JSZip();
+    for (let index = 0; index < 1_001; index += 1) {
+      zip.file(`node_modules/vendor/file-${index}.js`, "x");
+    }
+    await expect(readProjectArchive(await zipFile(zip))).rejects.toMatchObject({
+      code: "tooLarge",
+    });
   });
 
   it("caps total decompressed content even for a small ZIP file", async () => {

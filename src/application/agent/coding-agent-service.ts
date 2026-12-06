@@ -177,6 +177,14 @@ export class CodingAgentService {
     return true;
   }
 
+  async cancelAndWait(conversationId: ConversationId): Promise<boolean> {
+    const active = this.runs.get(conversationId);
+    if (!active) return false;
+    active.controller.cancel();
+    await active.finished;
+    return true;
+  }
+
   private async executeRun({
     conversationId,
     userMessage,
@@ -212,8 +220,12 @@ export class CodingAgentService {
         onStateChange: options.observer?.onStateChange,
         onDelta: options.observer?.onDelta,
         onMessage: (message) => {
-          persistChain = persistChain.then(() =>
-            this.session.appendConversationMessages(conversationId, [message]),
+          // Preserve the first persistence failure. Continuing the chain after a
+          // failed append could make a later successful write hide missing history.
+          persistChain = persistChain.then((previous) =>
+            previous.ok
+              ? this.session.appendConversationMessages(conversationId, [message])
+              : previous,
           );
           options.observer?.onMessage?.(message);
         },
@@ -293,7 +305,7 @@ export function buildCodingAgentPrompt(
       : "The project is currently empty.",
     memorySection,
     conversationSummary
-      ? `<conversation_summary>\n${conversationSummary}\n</conversation_summary>`
+      ? `<conversation_summary>\n${escapePromptData(conversationSummary)}\n</conversation_summary>`
       : "",
   ]
     .filter(Boolean)
@@ -320,6 +332,10 @@ function runInstructionForUserContent(content: readonly UserContent[], interrupt
     ].join("\n") : "",
     visibleText ? `Latest visible user request:\n${visibleText}` : "",
   ].filter(Boolean).join("\n");
+}
+
+function escapePromptData(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function defaultLanguageInstruction(): string {

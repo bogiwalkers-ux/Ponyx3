@@ -1,12 +1,27 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MessageId } from "@/domain/conversation";
 import type { ModelRequest } from "@/application/ports/language-model";
-import { AiSdkLanguageModelAdapter } from "./ai-sdk-language-model";
+import { AiSdkLanguageModelAdapter, normalizeFinishReason } from "./ai-sdk-language-model";
 import { createAiProviderRuntime } from "./provider-factory";
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe("provider finish reason normalization", () => {
+  it.each([
+    ["stop", 0, "stop"],
+    ["tool-calls", 0, "tool-calls"],
+    ["stop", 1, "tool-calls"],
+    ["length", 0, "length"],
+    ["content-filter", 0, "error"],
+    ["error", 0, "error"],
+    ["other", 0, "error"],
+    ["unknown", 0, "error"],
+  ] as const)("maps %s with %i local tool calls to %s", (reason, calls, expected) => {
+    expect(normalizeFinishReason(reason, calls)).toBe(expected);
+  });
 });
 
 describe("Gemini provider integration", () => {
@@ -42,6 +57,7 @@ describe("Gemini provider integration", () => {
         content: [{ type: "text", text: "Reply with a short integration test confirmation." }],
       }],
       tools: [],
+      systemPrompt: "Keep credentials private.",
       signal: new AbortController().signal,
     };
 
@@ -61,10 +77,12 @@ describe("Gemini provider integration", () => {
     expect(new Headers(init.headers).get("x-goog-api-key")).toBe("test-gemini-key");
     const body = JSON.parse(String(init.body)) as {
       contents: Array<{ role: string; parts: Array<{ text: string }> }>;
+      systemInstruction?: { parts: Array<{ text: string }> };
     };
     expect(body.contents).toEqual([{
       role: "user",
       parts: [{ text: "Reply with a short integration test confirmation." }],
     }]);
+    expect(body.systemInstruction).toEqual({ parts: [{ text: "Keep credentials private." }] });
   });
 });

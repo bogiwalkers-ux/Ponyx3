@@ -26,7 +26,7 @@ export type ModelStreamEvent =
       readonly toolName: string;
       readonly input: JsonValue;
     }
-  | { readonly type: "finish"; readonly reason: "stop" | "tool-calls" | "length" };
+  | { readonly type: "finish"; readonly reason: "stop" | "tool-calls" | "length" | "error" };
 
 export interface LanguageModelPort {
   stream(request: ModelRequest): AsyncIterable<ModelStreamEvent>;

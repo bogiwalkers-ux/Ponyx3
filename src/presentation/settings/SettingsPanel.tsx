@@ -19,6 +19,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
   const [tab, setTab] = useState<"model" | "research" | "appearance" | "memory">("model");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [memoryError, setMemoryError] = useState<string | null>(null);
   const t = dictionary(resolveLanguage(settings.system.language));
   const isOpenRouterPreset = OPENROUTER_FREE_MODELS.some((preset) => preset.id === settings.ai.model);
 
@@ -33,6 +34,16 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
     };
   }, [onClose]);
 
+  async function deleteMemory(id: MemoryId) {
+    setMemoryError(null);
+    try {
+      const result = await runtime.session.applyMemoryOperations([{ type: "delete", id }]);
+      if (!result.ok) setMemoryError(result.error.message);
+    } catch {
+      setMemoryError(t.settings.memoryDeleteFailed);
+    }
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
@@ -46,7 +57,7 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
       refreshServices();
       onClose();
     } catch {
-      setSaveError("Pengaturan gagal disimpan. Coba lagi.");
+      setSaveError(t.settings.saveFailed);
     } finally {
       setSaving(false);
     }
@@ -86,14 +97,20 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                               ? "https://openrouter.ai/api/v1"
                               : nextProvider === "google"
                                 ? "https://generativelanguage.googleapis.com/v1beta"
-                                : settings.ai.apiBaseUrl,
+                                : nextProvider === "openai"
+                                  ? "https://api.openai.com/v1"
+                                  : nextProvider === "anthropic"
+                                    ? "https://api.anthropic.com/v1"
+                                    : settings.ai.apiBaseUrl,
                           model: switchingToVercelGateway
                             ? "alibaba/qwen4-35b-a3b"
                             : switchingToOpenRouter
                               ? "nvidia/nemotron-3.5-lightning:free"
                               : nextProvider === "google"
                                 ? "gemini-3.5-flash-lite"
-                                : settings.ai.model,
+                                : nextProvider === "openai" || nextProvider === "anthropic"
+                                  ? ""
+                                  : settings.ai.model,
                         },
                       });
                     }}
@@ -111,6 +128,14 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                 <Field label={t.settings.apiKey}>
                   <input type="password" autoComplete="off" value={settings.ai.apiKey} onChange={(event) => setSettings({ ...settings, ai: { ...settings.ai, apiKey: event.target.value } })} />
                 </Field>
+                <button
+                  type="button"
+                  className="ob-secondary-button"
+                  disabled={!settings.ai.apiKey.trim()}
+                  onClick={() => setSettings({ ...settings, ai: { ...settings.ai, apiKey: "" } })}
+                >
+                  Hapus API key
+                </button>
                 <p className="ob-help" role="status">
                   {settings.ai.apiKey.trim()
                     ? "API key terisi di pengaturan PONYX3."
@@ -190,8 +215,9 @@ export function SettingsPanel({ onClose }: { readonly onClose: () => void }) {
                 <label className="ob-toggle"><input type="checkbox" checked={settings.privacy.memoryEnabled} onChange={(event) => setSettings({ ...settings, privacy: { memoryEnabled: event.target.checked } })} />{t.settings.memoryEnabled}</label>
                 <p className="ob-help">{t.settings.memoryHelp}</p>
                 <div className="ob-memory-list">
+                  {memoryError ? <p className="ob-help" role="alert">{memoryError}</p> : null}
                   {database.memories.map((memory) => (
-                    <div key={memory.id}><span><small>{memory.category}</small>{memory.content}</span><button type="button" onClick={() => void runtime.session.applyMemoryOperations([{ type: "delete", id: memory.id as MemoryId }])}>{t.settings.delete}</button></div>
+                    <div key={memory.id}><span><small>{memory.category}</small>{memory.content}</span><button type="button" onClick={() => void deleteMemory(memory.id as MemoryId)}>{t.settings.delete}</button></div>
                   ))}
                 </div>
               </>

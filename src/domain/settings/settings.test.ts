@@ -29,6 +29,14 @@ describe("settings domain", () => {
     }).ai).toMatchObject({ apiType: "openai-compatible", apiBaseUrl: "https://openrouter.ai/api/v1" });
   });
 
+  it("exposes verified OpenRouter free presets for coding and chat", () => {
+    expect(OPENROUTER_FREE_MODELS.map((model) => model.id)).toEqual([
+      "particle-ai/particle-1:free",
+      "recursive/flint-v1.1:free",
+      "baidu/ernie-5.5-flash-preview:free",
+    ]);
+  });
+
   it("preserves the Vercel AI Gateway provider and selected model", () => {
     expect(normalizeSettings({ ...DEFAULT_SETTINGS, ai: { apiType: "vercel-gateway", apiKey: "gateway-key", apiBaseUrl: "https://ai-gateway.vercel.sh/v1", model: "nvidia/nemotron-3.5-lightning-free" } }).ai).toMatchObject({ apiType: "vercel-gateway", model: "nvidia/nemotron-3.5-lightning-free" });
   });

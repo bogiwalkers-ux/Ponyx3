@@ -402,10 +402,12 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
               throw new Error("Logs & Diagnostics severity filters are missing");
             }
             errorFilter.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
             if (document.querySelectorAll(".ponyx3-log-row").length !== 0) {
               throw new Error("Logs Error filter did not hide non-error entries");
             }
             allFilter.click();
+            await new Promise((resolve) => setTimeout(resolve, 100));
             if (document.querySelectorAll(".ponyx3-log-row").length === 0) {
               throw new Error("Logs All filter did not restore entries");
             }

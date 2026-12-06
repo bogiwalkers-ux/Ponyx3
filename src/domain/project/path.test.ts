@@ -14,6 +14,18 @@ describe("project paths", () => {
     },
   );
 
+  it.each([
+    "src/file?.tsx",
+    "src/file:name.ts",
+    "src/trailing.",
+    "src/trailing ",
+    "src/CON",
+    "src/nul.txt",
+    "src/folder\\u0001name",
+  ])("rejects non-portable filesystem path %s", (path) => {
+    expect(parseProjectPath(path).ok).toBe(false);
+  });
+
   it("derives parent and basename", () => {
     const parsed = parseProjectPath("src/components/Button.tsx");
     if (!parsed.ok) throw new Error("expected valid path");

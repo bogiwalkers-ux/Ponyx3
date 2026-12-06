@@ -105,6 +105,7 @@ function providerOptions(
   if (type === "google") {
     return { google: { thinkingConfig: { thinkingLevel: "high", includeThoughts: true } } };
   }
+  if (type === "vercel-gateway") return {};
   return { openai: { reasoningEffort: "high" } };
 }
 

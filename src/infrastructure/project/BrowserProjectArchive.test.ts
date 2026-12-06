@@ -21,7 +21,7 @@ describe("BrowserProjectArchive", () => {
 
     expect(saveAs).toHaveBeenCalledTimes(1);
     const [blob, filename] = saveAs.mock.calls[0] as [Blob, string];
-    expect(filename).toBe("PONYX3-test.zip");
+    expect(filename).toBe("PONYX3 test.zip");
     const archive = await JSZip.loadAsync(blob);
     expect(await archive.file("index.html")?.async("string")).toBe("<h1>hello</h1>");
     expect([...await archive.file("assets/icon.png")!.async("uint8array")]).toEqual([1, 2, 3, 4]);

@@ -11,12 +11,18 @@ export function SessionSidebar({
   onOpenSettings,
   onConversationSelected,
   onConversationCreated,
+  hiddenConversationId,
+  activeProjectId,
+  onResetProject,
 }: {
   readonly collapsed: boolean;
   readonly onCollapsedChange: (collapsed: boolean) => void;
   readonly onOpenSettings: () => void;
   readonly onConversationSelected?: (id: ConversationId) => void;
   readonly onConversationCreated?: (id: ConversationId) => void;
+  readonly hiddenConversationId?: ConversationId | null;
+  readonly activeProjectId?: ConversationId | null;
+  readonly onResetProject?: (id: ConversationId) => void;
 }) {
   const { database, runtime } = useApplication();
   const t = useT();
@@ -25,9 +31,9 @@ export function SessionSidebar({
   const [importingProject, setImportingProject] = useState(false);
   const [projectImportError, setProjectImportError] = useState("");
   const [openMenuId, setOpenMenuId] = useState<ConversationId | null>(null);
-  const conversations = Object.values(database.conversations).sort(
-    (left, right) => right.conversation.updatedAt - left.conversation.updatedAt,
-  );
+  const conversations = Object.values(database.conversations)
+    .filter(({ conversation }) => conversation.id !== hiddenConversationId)
+    .sort((left, right) => right.conversation.updatedAt - left.conversation.updatedAt);
 
   useEffect(() => {
     if (collapsed) setOpenMenuId(null);
@@ -156,7 +162,7 @@ export function SessionSidebar({
       <nav className="ob-session-list" aria-label={t.sidebar.conversations}>
         {conversations.map(({ conversation }) => (
           <div
-            className={`ob-session ${conversation.id === database.activeConversationId ? "is-active" : ""}`}
+            className={`ob-session ${conversation.id === (activeProjectId ?? database.activeConversationId) ? "is-active" : ""}`}
             key={conversation.id}
           >
             <button
@@ -206,6 +212,12 @@ export function SessionSidebar({
                   }}
                 >
                   <Icon name="folder" size={15} />{conversation.archived ? t.sidebar.restore : t.sidebar.archive}
+                </button>
+                <button className="is-danger" onClick={() => {
+                  setOpenMenuId(null);
+                  onResetProject?.(conversation.id);
+                }}>
+                  <Icon name="refresh" size={15} />Reset Project
                 </button>
                 <button onClick={() => {
                   setOpenMenuId(null);

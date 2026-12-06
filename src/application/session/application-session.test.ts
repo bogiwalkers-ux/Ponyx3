@@ -232,6 +232,53 @@ describe("ApplicationSession", () => {
     expect(session.snapshot().snapshots[second.value]).toBeUndefined();
   });
 
+  it("duplicates an archived project into an independent active project", async () => {
+    const session = new ApplicationSession(
+      createEmptyDatabase(1),
+      new AppDatabaseRepository(new InMemoryKeyValueStorage()),
+      new SequentialIdGenerator(),
+      new FixedClock(250),
+    );
+    const source = await session.createConversation({ title: "Source project", template: "vite-vue-ts" });
+    if (!source.ok) throw new Error("create failed");
+    await session.appendConversationMessages(source.value, [{
+      id: "source-message" as MessageId,
+      role: "user",
+      createdAt: 100,
+      content: [{ type: "text", text: "Keep this project history" }],
+    }]);
+    await session.applyProjectOperations(source.value, [
+      { type: "write-file", path: "src/App.vue", content: "<template>Source</template>" },
+    ]);
+    await session.updateConversation(source.value, { archived: true });
+
+    const forked = await session.forkConversation(source.value);
+    if (!forked.ok) throw new Error("fork failed");
+
+    const database = session.snapshot();
+    const sourceRecord = database.conversations[source.value];
+    const forkRecord = database.conversations[forked.value];
+    expect(forkRecord.conversation).toMatchObject({
+      id: forked.value,
+      title: "Source project",
+      template: "vite-vue-ts",
+      pinned: false,
+      archived: false,
+      messages: sourceRecord.conversation.messages,
+    });
+    expect(forkRecord.project).toEqual(sourceRecord.project);
+    expect(database.activeConversationId).toBe(forked.value);
+    expect(database.snapshots[forked.value]).toEqual([]);
+
+    await session.applyProjectOperations(forked.value, [
+      { type: "write-file", path: "src/App.vue", content: "<template>Fork</template>" },
+    ]);
+    expect(session.snapshot().conversations[source.value].project.files["src/App.vue"])
+      .toBe("<template>Source</template>");
+    expect(session.snapshot().conversations[forked.value].project.files["src/App.vue"])
+      .toBe("<template>Fork</template>");
+  });
+
   it("chooses a pinned active project when deleting the current project and skips archived projects", async () => {
     const clock = new FixedClock(100);
     const session = new ApplicationSession(

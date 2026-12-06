@@ -79,7 +79,20 @@ export class DatabaseMigrationService {
   private async persistVerified(serialized: string): Promise<Result<void, MigrationError>> {
     // IndexedDB commits a single key atomically, so a second full-size staging
     // value is unnecessary and would temporarily double storage usage.
-    await this.target.set(DATABASE_STORAGE_KEY, serialized);
+    if (this.target.compareAndSet) {
+      const created = await this.target.compareAndSet(DATABASE_STORAGE_KEY, null, serialized);
+      if (!created) {
+        const winner = await this.target.get(DATABASE_STORAGE_KEY);
+        if (winner !== null && parseCurrentDatabase(winner).ok) return ok(undefined);
+        return err({
+          code: "invalid-data",
+          source: "conversations",
+          message: "A concurrent database migration did not produce a valid database",
+        });
+      }
+    } else {
+      await this.target.set(DATABASE_STORAGE_KEY, serialized);
+    }
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const committed = await this.target.get(DATABASE_STORAGE_KEY);
       if (committed === serialized && parseCurrentDatabase(committed).ok) return ok(undefined);

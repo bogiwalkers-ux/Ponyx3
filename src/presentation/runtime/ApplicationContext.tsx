@@ -21,6 +21,7 @@ interface ApplicationContextValue {
   readonly runtime: ApplicationRuntime;
   readonly database: AppDatabase;
   readonly services: RuntimeServices | null;
+  readonly preview: PreviewCoordinator;
   readonly serviceError: RuntimeServiceError | null;
   readonly refreshServices: () => void;
 }
@@ -49,6 +50,7 @@ export function ApplicationProvider({
     () => ({
       runtime,
       database,
+      preview: sessionServices.preview,
       services: serviceResult.ok ? serviceResult.value : null,
       serviceError: serviceResult.ok ? null : serviceResult.error,
       refreshServices,

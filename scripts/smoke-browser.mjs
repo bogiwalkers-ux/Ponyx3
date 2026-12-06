@@ -326,9 +326,13 @@ async function inspectPageDom(browserWebSocketUrl, targetUrl) {
                   .find((button) => button.textContent?.trim() === "Tools");
                 if (!(toolsNav instanceof HTMLButtonElement)) throw new Error("Tools navigation missing after reload");
                 toolsNav.click();
-                const filesCard = await waitFor(".ponyx3-tool-card", (element) =>
-                  element.textContent?.includes("Files & Code Editor") && !element.disabled
-                );
+                let filesCard = null;
+                for (let attempt = 0; attempt < 60; attempt += 1) {
+                  filesCard = Array.from(document.querySelectorAll(".ponyx3-tool-card"))
+                    .find((element) => element.textContent?.includes("Files & Code Editor") && !element.disabled) ?? null;
+                  if (filesCard) break;
+                  await new Promise((resolve) => setTimeout(resolve, 200));
+                }
                 if (!(filesCard instanceof HTMLButtonElement)) {
                   throw new Error("Imported project did not survive page reload");
                 }
